@@ -224,7 +224,7 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
       {}
       {productoSel && (
         <div style={{
-          position: 'fixed', bottom: 0, left: 220, right: 0,
+          position: 'fixed', bottom: 0, left: 'var(--sidebar-w, 220px)', right: 0,
           background: BRAND.white, borderTop: `2px solid ${BRAND.red}`,
           boxShadow: '0 -4px 24px rgba(0,0,0,0.12)',
           zIndex: 500, height: 200, display: 'flex', flexDirection: 'column',

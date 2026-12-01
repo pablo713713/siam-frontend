@@ -1,5 +1,6 @@
+/* ─── Base (escritorio ≥1200px): rail NO, sidebar fija de 220px ───────────── */
 .sidebar {
-  width: 220px;
+  width: var(--sidebar-w, 220px);   /* valor definido en MainLayout (.shell) */
   background: #141414;
   display: flex;
   flex-direction: column;
@@ -65,18 +66,33 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  margin: 0;
   padding: 9px 20px;
+  background: none;
+  border: 0;
+  border-left: 3px solid transparent;
   cursor: pointer;
   color: #888888;
-  border-left: 3px solid transparent;
+  font-family: inherit;
   font-size: 13px;
   font-weight: 400;
+  text-align: left;
   user-select: none;
+  position: relative;
   transition: color 0.15s, background 0.15s;
 }
 
 .navItem:hover {
   color: #cccccc;
+  background: #1a1a1a;
+}
+
+/* Foco visible y contrastado sobre el fondo #141414 */
+.navItem:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: -2px;
+  color: #ffffff;
   background: #1a1a1a;
 }
 
@@ -94,6 +110,14 @@
   flex-shrink: 0;
 }
 
+/* La etiqueta es un elemento propio: permite ocultarla en el rail sin
+   perderla para los lectores de pantalla (el nombre accesible sigue siendo
+   el texto del propio botón). */
+.navLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* User footer */
 .userArea {
   padding: 14px 20px;
@@ -104,6 +128,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.userInfo {
+  flex: 1;
+  min-width: 0;
 }
 
 .avatar {
@@ -135,4 +164,194 @@
   font-size: 10px;
   color: #888888;
   margin-top: 1px;
+}
+
+/* ─── Tablet grande (1024–1199px): rail compacto de 64px ───────────────────
+   El ancho lo aporta --sidebar-w (MainLayout). Los iconos quedan centrados y
+   las etiquetas se conservan accesibles; el desplegado completo está disponible
+   con el botón del menú (drawer sobre el contenido). */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .logoArea {
+    padding: 18px 0;
+    display: flex;
+    justify-content: center;
+  }
+
+  .logoInner {
+    gap: 0;
+    justify-content: center;
+  }
+
+  .logoTextWrap {
+    display: none;
+  }
+
+  .nav {
+    padding: 8px 0;
+  }
+
+  /* Separador visual: el texto queda oculto pero sigue en el árbol de
+     accesibilidad (no se usa display:none). */
+  .navSection {
+    position: relative;
+    height: 14px;
+    padding: 0;
+    margin: 6px 0;
+    color: transparent;
+    white-space: nowrap;
+    overflow: hidden;
+    text-align: center;
+  }
+
+  .navSection::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 4px;
+    transform: translateX(-50%);
+    width: 24px;
+    height: 1px;
+    background: #2A2A2A;
+  }
+
+  .navItem {
+    justify-content: center;
+    gap: 0;
+    padding: 11px 0;
+  }
+
+  /* Ocultamiento accesible de la etiqueta (sigue siendo el nombre accesible) */
+  .navLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .userArea {
+    padding: 14px 0;
+    display: flex;
+    justify-content: center;
+  }
+
+  .userInner {
+    gap: 0;
+  }
+
+  .userInfo {
+    display: none;
+  }
+
+  /* Abierto: el rail se despliega como panel etiquetado SOBRE el contenido */
+  .sidebar[data-abierto='true'] {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 220px;
+    z-index: 700;
+    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.35);
+    overflow-y: auto;
+  }
+
+  .sidebar[data-abierto='true'] .logoArea {
+    display: block;
+    padding: 22px 20px 18px;
+  }
+
+  .sidebar[data-abierto='true'] .logoInner {
+    gap: 10px;
+    justify-content: flex-start;
+  }
+
+  .sidebar[data-abierto='true'] .logoTextWrap {
+    display: block;
+  }
+
+  .sidebar[data-abierto='true'] .navSection {
+    position: static;
+    height: auto;
+    padding: 10px 16px 3px;
+    margin: 0;
+    color: #666666;
+    overflow: visible;
+    text-align: left;
+  }
+
+  .sidebar[data-abierto='true'] .navSection::after {
+    display: none;
+  }
+
+  .sidebar[data-abierto='true'] .navItem {
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 9px 20px;
+  }
+
+  .sidebar[data-abierto='true'] .navLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  .sidebar[data-abierto='true'] .userArea {
+    display: block;
+    padding: 14px 20px;
+  }
+
+  .sidebar[data-abierto='true'] .userInner {
+    gap: 10px;
+  }
+
+  .sidebar[data-abierto='true'] .userInfo {
+    display: block;
+  }
+}
+
+/* ─── Tablet vertical y móvil (≤1023px): drawer off-canvas ────────────────
+   Cerrado vive fuera de pantalla (visibility:hidden ⇒ fuera del orden de
+   tabulación), abierto entra deslizándose y nunca supera el 85vw. */
+@media (max-width: 1023px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(300px, 85vw);
+    max-width: 100%;
+    height: 100%;
+    z-index: 700;
+    transform: translateX(-100%);
+    visibility: hidden;
+    overflow-y: auto;
+    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.35);
+    transition: transform 0.2s ease, visibility 0.2s ease;
+  }
+
+  .sidebar[data-abierto='true'] {
+    transform: translateX(0);
+    visibility: visible;
+  }
+
+  /* Áreas táctiles de al menos 44px en el menú desplegado */
+  .navItem {
+    min-height: 44px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
 }

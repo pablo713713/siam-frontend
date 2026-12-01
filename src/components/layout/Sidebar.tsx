@@ -1,6 +1,14 @@
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import css from './Sidebar.module.css';
+
+/** id compartido con el botón del menú del Topbar (aria-controls) */
+export const ID_SIDEBAR = 'siam-sidebar-nav';
+
+/** Elementos enfocables dentro del drawer (para mover y atrapar el foco) */
+const SELECTOR_FOCO =
+  'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 interface NavItem {
   icon?: string;
@@ -36,14 +44,34 @@ const NAV: NavItem[] = [
   { icon: 'ti-arrow-back-up',    label: 'Devoluciones',      to: '/devoluciones', requiredRole: 'Administrador' },
 ];
 
-export function Sidebar() {
+interface SidebarProps {
+  /** true mientras el drawer está desplegado (solo ≤1199px) */
+  abierto?: boolean;
+  /** Cierre solicitado por el propio panel (selección de ruta / Escape) */
+  onCerrar?: () => void;
+}
+
+export function Sidebar({ abierto = false, onCerrar }: SidebarProps) {
   const { usuario } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const asideRef = useRef<HTMLElement | null>(null);
+
+  // Al abrir: el foco entra al panel para no quedar en un botón que se oculta
+  useEffect(() => {
+    if (!abierto) return;
+    const temporizador = window.setTimeout(() => {
+      const primero = asideRef.current?.querySelector<HTMLElement>(SELECTOR_FOCO) ?? null;
+      primero?.focus();
+    }, 60);
+    return () => window.clearTimeout(temporizador);
+  }, [abierto]);
 
   const initials = usuario
     ? `${usuario.nombre?.[0] ?? ''}${usuario.apellido?.[0] ?? ''}`.toUpperCase()
     : '?';
+
+  const esAdmin = usuario?.roles?.includes('Administrador') ?? false;
 
   const navFiltrado = NAV.filter((item) => {
     if (item.anyRole) return usuario?.roles?.some((r) => item.anyRole!.includes(r)) ?? false;
@@ -51,9 +79,31 @@ export function Sidebar() {
     return usuario?.roles?.includes(item.requiredRole) ?? false;
   });
 
+  // Mientras el drawer está abierto el Tab queda dentro del panel (es modal);
+  // si no está abierto no se intercepta nada (el rail de tablet es de tabulación normal).
+  const controlarTab = (evento: KeyboardEvent<HTMLElement>) => {
+    if (!abierto || evento.key !== 'Tab') return;
+    const foco = asideRef.current?.querySelectorAll<HTMLElement>(SELECTOR_FOCO);
+    if (!foco || foco.length === 0) return;
+    const primero = foco[0];
+    const ultimo = foco[foco.length - 1];
+    if (evento.shiftKey && document.activeElement === primero) {
+      evento.preventDefault();
+      ultimo.focus();
+    } else if (!evento.shiftKey && document.activeElement === ultimo) {
+      evento.preventDefault();
+      primero.focus();
+    }
+  };
+
   return (
-    <aside className={css.sidebar}>
-      {}
+    <aside
+      id={ID_SIDEBAR}
+      ref={asideRef}
+      className={css.sidebar}
+      data-abierto={abierto ? 'true' : 'false'}
+      onKeyDown={controlarTab}
+    >
       <div className={css.logoArea}>
         <div className={css.logoInner}>
           <div className={css.logoBars}>
@@ -61,15 +111,14 @@ export function Sidebar() {
               <div key={i} className={css.logoBar} style={{ height: h }} />
             ))}
           </div>
-          <div>
+          <div className={css.logoTextWrap}>
             <div className={css.logoText}>SIAM</div>
             <div className={css.logoSub}>Maximport</div>
           </div>
         </div>
       </div>
 
-      {}
-      <nav className={css.nav}>
+      <nav className={css.nav} aria-label="Navegación principal">
         {navFiltrado.map((item, i) => {
           if (item.section) {
             return (
@@ -78,25 +127,33 @@ export function Sidebar() {
               </div>
             );
           }
-          const active = pathname === item.to;
+          const activo = pathname === item.to;
+          const etiqueta =
+            item.labelSinAdmin && !esAdmin ? item.labelSinAdmin : item.label!;
           return (
-            <div
+            <button
               key={i}
-              onClick={() => navigate(item.to!)}
-              className={`${css.navItem} ${active ? css.navItemActive : ''}`}
+              type="button"
+              onClick={() => {
+                navigate(item.to!);
+                // Solo cierra (y devuelve el foco) si el drawer estaba desplegado
+                if (abierto) onCerrar?.();
+              }}
+              className={`${css.navItem} ${activo ? css.navItemActive : ''}`}
+              aria-current={activo ? 'page' : undefined}
+              title={etiqueta}
             >
               <i className={`ti ${item.icon} ${css.navIcon}`} aria-hidden="true" />
-              {item.labelSinAdmin && !usuario?.roles?.includes('Administrador') ? item.labelSinAdmin : item.label}
-            </div>
+              <span className={css.navLabel}>{etiqueta}</span>
+            </button>
           );
         })}
       </nav>
 
-      {}
       <div className={css.userArea}>
         <div className={css.userInner}>
           <div className={css.avatar}>{initials}</div>
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className={css.userInfo}>
             <div className={css.userName}>
               {usuario?.nombre} {usuario?.apellido}
             </div>
