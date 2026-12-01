@@ -235,7 +235,7 @@ export function KardexProducto() {
               <thead>
                 <tr>
                   <th style={S.th}>Fecha</th>
-                  <th style={S.th}>Código</th>
+                  <th style={S.th}>N° documento</th>
                   <th style={S.th}>Descripción</th>
                   <th style={{ ...S.th, textAlign: 'center' }}>Entrada</th>
                   <th style={{ ...S.th, textAlign: 'center' }}>Salida</th>
@@ -257,7 +257,7 @@ export function KardexProducto() {
                     style={{ transition: 'background 0.1s', cursor: m.tipoDoc && m.documento ? 'pointer' : 'default' }}
                   >
                     <td style={{ ...S.td, fontSize: 12, whiteSpace: 'nowrap' }}>{formatFecha(m.fecha)}</td>
-                    <td style={{ ...S.td, fontSize: 12 }}>{m.codigo}</td>
+                    <td style={{ ...S.td, fontSize: 12, fontFamily: 'monospace' }}>{m.documento ?? '—'}</td>
                     <td style={S.td}>
                      <span style={badgeStyle(
                         m.descripcion === 'REMISION DE INGRESO' ? 'green' :

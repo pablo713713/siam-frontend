@@ -1,4 +1,7 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect, useRef, type ReactNode } from 'react';
+import {
+  BrowserRouter, Routes, Route, Navigate, matchPath, useLocation, useNavigate, type Location,
+} from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { PrivateRoute } from './routes/PrivateRoute';
 import { MainLayout }      from './components/layout/MainLayout';
@@ -34,44 +37,136 @@ function RoleRoute({ role, children }: { role: string | string[]; children: Reac
   return <>{children}</>;
 }
 
+// Pantallas del sistema. roles: si se indica, solo esos roles pueden entrar.
+interface RutaApp { path: string; element: ReactNode; roles?: string[] }
+const ADMIN = ['Administrador'];
+const VENTAS = ['Vendedor', 'Administrador'];
+const RUTAS: RutaApp[] = [
+  // Administrador
+  { path: '/dashboard', element: <Dashboard />, roles: ADMIN },
+  { path: '/roles', element: <Roles />, roles: ADMIN },
+  { path: '/asignar-rol', element: <AsignarRol />, roles: ADMIN },
+  { path: '/tipo-cambio', element: <TipoCambio />, roles: ADMIN },
+  { path: '/auditoria', element: <Auditoria />, roles: ADMIN },
+  // Inventario
+  { path: '/busqueda', element: <Busqueda /> },
+  { path: '/kardex', element: <Kardex /> },
+  { path: '/productos/movimientos', element: <MovimientosAlmacen /> },
+  { path: '/productos/historial', element: <HistorialProductos />, roles: ADMIN },
+  { path: '/productos/traspasos', element: <HistorialTraspasos />, roles: ['Administrador', 'Encargado de Almacen'] },
+  { path: '/productos/:id', element: <DetalleProducto /> },
+  { path: '/productos/:id/kardex', element: <KardexProducto /> },
+  // Clientes
+  { path: '/clientes', element: <PerfilCliente /> },
+  // Ventas
+  { path: '/ventas/nueva', element: <NuevaVenta />, roles: VENTAS },
+  { path: '/ventas/confirmar', element: <ConfirmarVenta />, roles: VENTAS },
+  { path: '/ventas', element: <VentasRealizadas />, roles: ADMIN },
+  { path: '/creditos', element: <Creditos />, roles: VENTAS },
+  { path: '/creditos/abiertos', element: <CreditosAbiertos />, roles: VENTAS },
+  // Devoluciones
+  { path: '/devoluciones', element: <Devoluciones />, roles: ADMIN },
+];
+
+const rutasRouter = RUTAS.map((r) => (
+  <Route
+    key={r.path}
+    path={r.path}
+    element={r.roles ? <RoleRoute role={r.roles}>{r.element}</RoleRoute> : <PrivateRoute>{r.element}</PrivateRoute>}
+  />
+));
+
+// Pantallas que se mantienen abiertas en segundo plano (la actual nunca se descarta)
+const MAX_PANTALLAS_ABIERTAS = 10;
+
+/**
+ * Las pantallas visitadas se mantienen montadas (ocultas) en vez de
+ * desmontarse: al volver a una, sigue exactamente como se dejó (formularios,
+ * filtros, resultados, scroll). Cada pantalla oculta tiene su propio
+ * <Routes location> para conservar sus parámetros de URL.
+ */
+function PantallasVivas() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { isAuthenticated, usuario } = useAuth();
+  const abiertas = useRef(new Map<string, Location>());
+  const scrolls = useRef(new Map<string, number>());
+  const anterior = useRef<string | null>(null);
+
+  const coincidencias = RUTAS.filter((r) => matchPath(r.path, location.pathname));
+  const esRuta = coincidencias.length > 0;
+  // Sin el rol requerido no se abre (ni se guarda) la pantalla
+  const sinPermiso = esRuta && coincidencias.every(
+    (r) => r.roles && !usuario?.roles?.some((rol) => r.roles!.includes(rol)),
+  );
+  const clave = location.pathname;
+
+  if (!isAuthenticated) {
+    abiertas.current.clear();
+    scrolls.current.clear();
+  } else if (esRuta && !sinPermiso) {
+    // Orden de uso: la actual pasa al final; se descarta la que lleva más tiempo sin usarse
+    abiertas.current.delete(clave);
+    abiertas.current.set(clave, location);
+    while (abiertas.current.size > MAX_PANTALLAS_ABIERTAS) {
+      const masVieja = abiertas.current.keys().next().value as string;
+      abiertas.current.delete(masVieja);
+      scrolls.current.delete(masVieja);
+    }
+  }
+
+  // Cada pantalla recuerda su posición de scroll
+  useEffect(() => {
+    const main = document.querySelector('main');
+    if (!main) return;
+    if (anterior.current && anterior.current !== clave) {
+      main.scrollTop = scrolls.current.get(clave) ?? 0;
+    }
+    anterior.current = clave;
+    const guardar = () => scrolls.current.set(clave, main.scrollTop);
+    main.addEventListener('scroll', guardar, { passive: true });
+    return () => main.removeEventListener('scroll', guardar);
+  }, [clave]);
+
+  // Ctrl + B: ir a Búsqueda avanzada con el cursor en el campo de búsqueda
+  useEffect(() => {
+    const alPresionar = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        navigate('/busqueda');
+        const enfocar = (intentos: number) => {
+          const campo = document.getElementById('search-q') as HTMLInputElement | null;
+          if (campo && campo.offsetParent !== null) { campo.focus(); campo.select(); return; }
+          if (intentos > 0) setTimeout(() => enfocar(intentos - 1), 40);
+        };
+        setTimeout(() => enfocar(10), 0);
+      }
+    };
+    window.addEventListener('keydown', alPresionar);
+    return () => window.removeEventListener('keydown', alPresionar);
+  }, [navigate]);
+
+  if (location.pathname === '/login') return <Login />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!esRuta) return <DefaultRedirect />;
+  if (sinPermiso) return <Navigate to="/busqueda" replace />;
+
+  return (
+    <MainLayout>
+      {[...abiertas.current.entries()].map(([k, loc]) => (
+        <div key={k} style={{ display: k === clave ? 'contents' : 'none' }} aria-hidden={k !== clave}>
+          <Routes location={loc}>{rutasRouter}</Routes>
+        </div>
+      ))}
+    </MainLayout>
+  );
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-
-          {/* Administrador */}
-          <Route path="/dashboard" element={<RoleRoute role="Administrador"><MainLayout><Dashboard /></MainLayout></RoleRoute>} />
-          <Route path="/roles" element={<RoleRoute role="Administrador"><MainLayout><Roles /></MainLayout></RoleRoute>} />
-          <Route path="/asignar-rol" element={<RoleRoute role="Administrador"><MainLayout><AsignarRol /></MainLayout></RoleRoute>} />
-          <Route path="/tipo-cambio" element={<RoleRoute role="Administrador"><MainLayout><TipoCambio /></MainLayout></RoleRoute>} />
-          <Route path="/auditoria" element={<RoleRoute role="Administrador"><MainLayout><Auditoria /></MainLayout></RoleRoute>} />
-
-          {/* Inventario */}
-          <Route path="/busqueda" element={<PrivateRoute><MainLayout><Busqueda /></MainLayout></PrivateRoute>} />
-          <Route path="/kardex" element={<PrivateRoute><MainLayout><Kardex /></MainLayout></PrivateRoute>} />
-          <Route path="/productos/movimientos" element={<PrivateRoute><MainLayout><MovimientosAlmacen /></MainLayout></PrivateRoute>} />
-          <Route path="/productos/historial" element={<RoleRoute role="Administrador"><MainLayout><HistorialProductos /></MainLayout></RoleRoute>} />
-          <Route path="/productos/traspasos" element={<RoleRoute role={['Administrador', 'Encargado de Almacen']}><MainLayout><HistorialTraspasos /></MainLayout></RoleRoute>} />
-          <Route path="/productos/:id" element={<PrivateRoute><MainLayout><DetalleProducto /></MainLayout></PrivateRoute>} />
-          <Route path="/productos/:id/kardex" element={<PrivateRoute><MainLayout><KardexProducto /></MainLayout></PrivateRoute>} />
-
-          {/* Clientes */}
-          <Route path="/clientes" element={<PrivateRoute><MainLayout><PerfilCliente /></MainLayout></PrivateRoute>} />
-
-          {/* Ventas */}
-          <Route path="/ventas/nueva" element={<RoleRoute role={['Vendedor', 'Administrador']}><MainLayout><NuevaVenta /></MainLayout></RoleRoute>} />
-          <Route path="/ventas/confirmar" element={<RoleRoute role={['Vendedor', 'Administrador']}><MainLayout><ConfirmarVenta /></MainLayout></RoleRoute>} />
-          <Route path="/ventas" element={<RoleRoute role="Administrador"><MainLayout><VentasRealizadas /></MainLayout></RoleRoute>} />
-          <Route path="/creditos" element={<RoleRoute role={['Vendedor', 'Administrador']}><MainLayout><Creditos /></MainLayout></RoleRoute>} />
-          <Route path="/creditos/abiertos" element={<RoleRoute role={['Vendedor', 'Administrador']}><MainLayout><CreditosAbiertos /></MainLayout></RoleRoute>} />
-
-          {/* Devoluciones */}
-          <Route path="/devoluciones" element={<RoleRoute role="Administrador"><MainLayout><Devoluciones /></MainLayout></RoleRoute>} />
-
-          <Route path="*" element={<DefaultRedirect />} />
-        </Routes>
+        <PantallasVivas />
       </BrowserRouter>
     </AuthProvider>
   );
