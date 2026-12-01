@@ -50,6 +50,24 @@ export function Kardex() {
 
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchId = useRef(0);
+  // Con un producto abierto, los resultados se muestran como lista superpuesta
+  // bajo el buscador (como Google) y se cierran al hacer clic fuera
+  const [sugerenciasAbiertas, setSugerenciasAbiertas] = useState(false);
+  const cajaBusqueda = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!sugerenciasAbiertas) return;
+    const alClicFuera = (e: MouseEvent) => {
+      if (cajaBusqueda.current && !cajaBusqueda.current.contains(e.target as Node)) setSugerenciasAbiertas(false);
+    };
+    const alEscape = (e: KeyboardEvent) => { if (e.key === 'Escape') setSugerenciasAbiertas(false); };
+    document.addEventListener('mousedown', alClicFuera);
+    document.addEventListener('keydown', alEscape);
+    return () => {
+      document.removeEventListener('mousedown', alClicFuera);
+      document.removeEventListener('keydown', alEscape);
+    };
+  }, [sugerenciasAbiertas]);
 
   // --- Producto seleccionado + kardex ---
   const [productoSel, setProductoSel]     = useState<Producto | null>(null);
@@ -118,6 +136,7 @@ export function Kardex() {
   };
 
   const seleccionarProducto = (p: Producto) => {
+    setSugerenciasAbiertas(false);
     setProductoSel(p);
     setCodSuc('TODOS'); setPeriodoSel(''); setFechaDesde('');
     cargarKardex(p.id, 'TODOS', '');
@@ -160,12 +179,59 @@ export function Kardex() {
       {}
       <div className={css.filtersCard}>
         <div className={css.filtersRow}>
-          <div className={css.filterGroup}>
+          <div className={css.filterGroup} ref={cajaBusqueda} style={{ position: 'relative' }}>
             <label className={css.filterLabel} htmlFor="kardex-search-q">Nombre / descripcion</label>
-            <input id="kardex-search-q" style={S.input} value={q}
-              onChange={(e) => setQ(e.target.value)}
+            <input id="kardex-search-q" style={S.input} value={q} autoComplete="off"
+              onChange={(e) => { setQ(e.target.value); setSugerenciasAbiertas(true); }}
+              onFocus={() => { if (q.trim()) setSugerenciasAbiertas(true); }}
+              onKeyDown={(e) => {
+                // Enter abre el primer resultado
+                if (e.key === 'Enter' && productoSel && results[0]) { e.preventDefault(); seleccionarProducto(results[0]); }
+              }}
               placeholder="Buscar producto por nombre o descripcion"
+              role="combobox" aria-expanded={!!productoSel && sugerenciasAbiertas} aria-controls="kardex-sugerencias"
             />
+            {productoSel && sugerenciasAbiertas && q.trim() && (
+              <div
+                id="kardex-sugerencias" role="listbox"
+                style={{
+                  position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, marginTop: 4,
+                  background: BRAND.white, border: `1px solid ${BRAND.gray200}`, borderRadius: 8,
+                  boxShadow: '0 10px 28px rgba(0,0,0,0.12)', maxHeight: 360, overflowY: 'auto',
+                }}
+              >
+                {loading && <div style={{ padding: '10px 14px', fontSize: 13, color: BRAND.gray600 }}>Buscando…</div>}
+                {!loading && results.length === 0 && (
+                  <div style={{ padding: '10px 14px', fontSize: 13, color: BRAND.gray600 }}>Sin resultados.</div>
+                )}
+                {!loading && results.slice(0, 12).map((p) => (
+                  <button
+                    key={p.id} type="button" role="option" aria-selected={productoSel?.id === p.id}
+                    onClick={() => seleccionarProducto(p)}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = BRAND.gray50)}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = productoSel?.id === p.id ? '#f3f8ff' : 'transparent')}
+                    style={{
+                      display: 'block', width: '100%', textAlign: 'left', padding: '8px 14px', cursor: 'pointer',
+                      border: 0, borderBottom: `1px solid ${BRAND.gray100}`,
+                      background: productoSel?.id === p.id ? '#f3f8ff' : 'transparent',
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, fontSize: 13, color: BRAND.black }}>{p.descPro}</div>
+                    <div style={{ fontSize: 11, color: BRAND.gray600 }}>
+                      {p.codFab ?? '—'} · {p.marca ?? '—'}{p.codPro ? ` · ${p.codPro}` : ''}
+                    </div>
+                  </button>
+                ))}
+                {!loading && total > 12 && (
+                  <button
+                    type="button" onClick={() => { setSugerenciasAbiertas(false); cerrarKardex(); }}
+                    style={{ display: 'block', width: '100%', padding: '8px 14px', border: 0, background: BRAND.gray50, cursor: 'pointer', fontSize: 12, fontWeight: 600, color: BRAND.gray700 }}
+                  >
+                    Ver los {total} resultados
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           <div className={css.filterActions}>
             {(q || codigo) && (
@@ -379,7 +445,7 @@ export function Kardex() {
                   <thead>
                     <tr>
                       <th style={S.th}>Fecha</th>
-                      <th style={S.th}>Código</th>
+                      <th style={S.th}>N° documento</th>
                       <th style={S.th}>Descripción</th>
                       <th style={{ ...S.th, textAlign: 'center' }}>Entrada</th>
                       <th style={{ ...S.th, textAlign: 'center' }}>Salida</th>
@@ -400,7 +466,7 @@ export function Kardex() {
                         style={{ transition: 'background 0.1s', cursor: m.tipoDoc && m.documento ? 'pointer' : 'default' }}
                       >
                         <td style={{ ...S.td, fontSize: 12, whiteSpace: 'nowrap' }}>{formatFecha(m.fecha)}</td>
-                        <td style={{ ...S.td, fontSize: 12 }}>{m.codigo}</td>
+                        <td style={{ ...S.td, fontSize: 12, fontFamily: 'monospace' }}>{m.documento ?? '—'}</td>
                         <td style={S.td}>
                           <span style={badgeStyle(
                             m.descripcion === 'REMISION DE INGRESO' ? 'green' :

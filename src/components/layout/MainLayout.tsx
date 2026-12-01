@@ -1,4 +1,4 @@
-import { useState, type ReactNode, cloneElement, isValidElement } from 'react';
+import type { ReactNode } from 'react';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import css from './MainLayout.module.css';
@@ -7,35 +7,17 @@ interface MainLayoutProps {
   children: ReactNode;
 }
 
+// Un solo layout para todas las pantallas (las pantallas abiertas viven dentro de <main>)
 export function MainLayout({ children }: MainLayoutProps) {
-  const [quickSearch, setQuickSearch] = useState('');
-
-  const childWithProps =
-    typeof children === 'object' && children !== null
-      ? cloneWithQuickSearch(children as React.ReactElement, quickSearch, setQuickSearch)
-      : children;
-
   return (
     <div className={css.shell}>
       <Sidebar />
       <div className={css.content}>
         <Topbar />
         <main className={css.main}>
-          {childWithProps}
+          {children}
         </main>
       </div>
     </div>
   );
-}
-
-function cloneWithQuickSearch(
-  child: React.ReactElement,
-  quickSearch: string,
-  setQuickSearch: (q: string) => void,
-): React.ReactElement {
-  if (!isValidElement(child)) return child;
-  return cloneElement(child as React.ReactElement<Record<string, unknown>>, {
-    quickSearch,
-    setQuickSearch,
-  });
 }

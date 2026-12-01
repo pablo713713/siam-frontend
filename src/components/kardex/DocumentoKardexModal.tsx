@@ -93,7 +93,7 @@ export function DocumentoKardexModal({ tipo, codigo, onClose }: { tipo: TipoDocu
             <Dato etiqueta="Hora" valor={hora(doc.fecha) || '—'} />
             {(tipo === 'VENTA' || tipo === 'CREDITO') && (
               <>
-                <Dato etiqueta="Cliente" valor={doc.cliente ? `${doc.cliente.nombre} (cód. ${doc.cliente.codCli})` : '—'} />
+                <Dato etiqueta="Cliente" valor={doc.cliente?.nombre || '—'} />
                 {doc.cliente?.ciNit && doc.cliente.ciNit !== '0' && <Dato etiqueta="CI / NIT" valor={doc.cliente.ciNit} />}
                 <Dato etiqueta="Vendedor" valor={persona(doc.usuario)} />
               </>
