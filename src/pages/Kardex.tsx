@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import api from '../api/axios';
+import { DocumentoKardexModal, type TipoDocumentoKardex } from '../components/kardex/DocumentoKardexModal';
 import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
 import type { Almacen, Producto, AdvancedSearchParams } from '../types';
 import css from './Kardex.module.css';
@@ -23,6 +24,8 @@ interface Movimiento {
   sucursal: string;
   usuario: string;
   observacion: string;
+  tipoDoc?: TipoDocumentoKardex | null;  // documento que se abre al hacer clic
+  documento?: string | null;
 }
 
 const PERIODOS = [
@@ -35,6 +38,8 @@ const PERIODOS = [
 const LIMIT = 200;
 
 export function Kardex() {
+  // Documento abierto en la ventana de detalle (clic en un movimiento)
+  const [docAbierto, setDocAbierto] = useState<{ tipo: TipoDocumentoKardex; codigo: string } | null>(null);
   // --- Búsqueda de producto ---
   const [q, setQ]               = useState('');
   const [codigo, setCodigo]     = useState('');
@@ -388,9 +393,11 @@ export function Kardex() {
                     {movimientos.map((m, i) => (
                       <tr
                         key={i}
+                        onClick={() => m.tipoDoc && m.documento && setDocAbierto({ tipo: m.tipoDoc, codigo: m.documento })}
+                        title={m.tipoDoc && m.documento ? 'Ver el detalle del documento' : undefined}
                         onMouseEnter={(e) => (e.currentTarget.style.background = BRAND.gray50)}
                         onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                        style={{ transition: 'background 0.1s' }}
+                        style={{ transition: 'background 0.1s', cursor: m.tipoDoc && m.documento ? 'pointer' : 'default' }}
                       >
                         <td style={{ ...S.td, fontSize: 12, whiteSpace: 'nowrap' }}>{formatFecha(m.fecha)}</td>
                         <td style={{ ...S.td, fontSize: 12 }}>{m.codigo}</td>
@@ -422,6 +429,9 @@ export function Kardex() {
             )}
           </div>
         </>
+      )}
+      {docAbierto && (
+        <DocumentoKardexModal tipo={docAbierto.tipo} codigo={docAbierto.codigo} onClose={() => setDocAbierto(null)} />
       )}
     </div>
   );

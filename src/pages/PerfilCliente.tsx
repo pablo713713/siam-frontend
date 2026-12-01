@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { NuevoClienteModal } from '../components/admin/NuevoClienteModal';
+import { ConsumoCliente } from '../components/clientes/ConsumoCliente';
 import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
 import type {
   ClientePerfil,
@@ -482,6 +483,9 @@ export function PerfilCliente() {
             </div>
           </div>
           )}
+
+          {/* ── Volumen de consumo (gráfica) ── */}
+          {codCli && <ConsumoCliente codCli={codCli} />}
 
           {/* ── Historial de Compras ── */}
           <div style={S.card}>
