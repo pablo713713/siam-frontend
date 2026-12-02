@@ -20,9 +20,13 @@ interface Movimiento {
   descripcion: string;
   entrada: number;
   salida: number;
+  /** Existencia del almacén después de este movimiento. */
   existencia: number;
-  sucursal: string;
+  /** El otro almacén (origen de una entrada / destino de una salida); null si no hay. */
+  sucursal: string | null;
   usuario: string;
+  /** Cliente de ventas y créditos; vacío en remisiones e inventarios. */
+  cliente: string | null;
   observacion: string;
   tipoDoc?: TipoDocumentoKardex | null;  // documento que se abre al hacer clic
   documento?: string | null;
@@ -77,14 +81,23 @@ export function Kardex() {
   const [almacenes, setAlmacenes]         = useState<Almacen[]>([]);
   const [errorAlmacenes, setErrorAlmacenes] = useState('');
 
-  const [codSuc, setCodSuc]         = useState('TODOS');
+  // Cada almacén tiene su propio kardex: siempre se ve uno (no hay "todos")
+  const [codSuc, setCodSuc]         = useState('');
+  const [almacenesCargados, setAlmacenesCargados] = useState(false);
+  const [stockActual, setStockActual] = useState<number | null>(null);
   const [periodoSel, setPeriodoSel] = useState('');
   const [fechaDesde, setFechaDesde] = useState('');
 
   useEffect(() => {
-    api.get<Almacen[]>('/productos/almacenes-disponibles')
-      .then(({ data }) => setAlmacenes(data))
-      .catch(() => setErrorAlmacenes('No se pudieron cargar los almacenes disponibles.'));
+    // Solo los almacenes cuyo kardex puede ver el usuario (Administrador: todos)
+    api.get<Almacen[]>('/productos/kardex/almacenes')
+      .then(({ data }) => {
+        const lista = Array.isArray(data) ? data : [];
+        setAlmacenes(lista);
+        setCodSuc((actual) => actual || lista[0]?.codSuc || '');
+      })
+      .catch(() => setErrorAlmacenes('No se pudieron cargar los almacenes.'))
+      .finally(() => setAlmacenesCargados(true));
   }, []);
 
   useEffect(() => {
@@ -119,17 +132,18 @@ export function Kardex() {
   };
 
   const cargarKardex = async (productoId: number, suc = codSuc, fecha = fechaDesde) => {
+    if (!suc) return;
     setLoadingKardex(true);
     try {
-      const params: Record<string, string> = {};
-      if (suc && suc !== 'TODOS') params.codSuc = suc;
+      const params: Record<string, string> = { codSuc: suc };
       if (fecha) params.fechaDesde = fecha;
 
       const { data } = await api.get(`/productos/${productoId}/kardex-almacen`, { params });
       setInfo(data.info);
       setMovimientos(data.movimientos ?? []);
+      setStockActual(typeof data.stockActual === 'number' ? data.stockActual : null);
     } catch {
-      setInfo(null); setMovimientos([]);
+      setInfo(null); setMovimientos([]); setStockActual(null);
     } finally {
       setLoadingKardex(false);
     }
@@ -138,13 +152,14 @@ export function Kardex() {
   const seleccionarProducto = (p: Producto) => {
     setSugerenciasAbiertas(false);
     setProductoSel(p);
-    setCodSuc('TODOS'); setPeriodoSel(''); setFechaDesde('');
-    cargarKardex(p.id, 'TODOS', '');
+    setPeriodoSel(''); setFechaDesde('');
+    cargarKardex(p.id, codSuc, '');
   };
 
+  // Se mantiene el almacén elegido para el siguiente producto
   const cerrarKardex = () => {
-    setProductoSel(null); setInfo(null); setMovimientos([]);
-    setCodSuc('TODOS'); setPeriodoSel(''); setFechaDesde('');
+    setProductoSel(null); setInfo(null); setMovimientos([]); setStockActual(null);
+    setPeriodoSel(''); setFechaDesde('');
   };
 
   const seleccionarPeriodo = (periodo: typeof PERIODOS[0]) => {
@@ -168,12 +183,26 @@ export function Kardex() {
 
   const getNomSuc = (cod: string) => almacenes.find((a) => a.codSuc === cod)?.nomSuc ?? cod;
 
+  if (almacenesCargados && !errorAlmacenes && almacenes.length === 0) {
+    return (
+      <div>
+        <div className={css.header}>
+          <h1 className={css.title}>Kardex</h1>
+        </div>
+        <div style={{ ...S.card, borderLeft: `4px solid ${BRAND.amber}`, background: BRAND.amberSubtle, fontSize: 13 }}>
+          No tienes almacenes asignados para ver el kardex. Pide al administrador que te los asigne en
+          <strong> Asignar Rol → Kardex que puede ver</strong>.
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       {}
       <div className={css.header}>
         <h1 className={css.title}>Kardex</h1>
-        <p className={css.subtitle}>Consulta de movimientos de inventario por producto</p>
+        <p className={css.subtitle}>Movimientos de un producto en un almacén: cada almacén tiene su propio kardex</p>
       </div>
 
       {}
@@ -365,7 +394,7 @@ export function Kardex() {
                 <div style={S.formGroup}>
                   <label style={S.label}>Mostrar kardex de almacén</label>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {[{ codSuc: 'TODOS', nomSuc: 'Todos los almacenes' }, ...almacenes].map((a) => (
+                    {almacenes.map((a) => (
                       <button
                         key={a.codSuc}
                         onClick={() => seleccionarAlmacen(a.codSuc)}
@@ -422,7 +451,14 @@ export function Kardex() {
               display: 'flex', alignItems: 'center',
               justifyContent: 'space-between', marginBottom: 16,
             }}>
-              <div style={S.cardTitle}>Movimientos</div>
+              <div style={S.cardTitle}>
+                Kardex de {getNomSuc(codSuc)}
+                {stockActual !== null && (
+                  <span style={{ fontSize: 12, fontWeight: 600, color: BRAND.gray600, marginLeft: 10 }}>
+                    Existencia actual: <strong style={{ color: BRAND.black }}>{stockActual}</strong>
+                  </span>
+                )}
+              </div>
               <span style={badgeStyle('gray')}>
                 {movimientos.length} registro{movimientos.length !== 1 ? 's' : ''}
               </span>
@@ -450,7 +486,8 @@ export function Kardex() {
                       <th style={{ ...S.th, textAlign: 'center' }}>Entrada</th>
                       <th style={{ ...S.th, textAlign: 'center' }}>Salida</th>
                       <th style={{ ...S.th, textAlign: 'center' }}>Existencia</th>
-                      <th style={S.th}>Sucursal</th>
+                      <th style={S.th} title="De dónde vino (entrada) o a dónde fue (salida)">Origen / destino</th>
+                      <th style={S.th}>Cliente</th>
                       <th style={S.th}>Usuario</th>
                       <th style={S.th}>Observación</th>
                     </tr>
@@ -481,8 +518,13 @@ export function Kardex() {
                         <td style={{ ...S.td, textAlign: 'center', fontWeight: 700, color: m.salida > 0 ? BRAND.red : BRAND.gray400 }}>
                           {m.salida > 0 ? m.salida : '—'}
                         </td>
-                        <td style={{ ...S.td, textAlign: 'center' }}>{m.existencia}</td>
-                        <td style={{ ...S.td, fontSize: 12 }}>{getNomSuc(m.sucursal)}</td>
+                        <td style={{ ...S.td, textAlign: 'center', fontWeight: 700 }}>{m.existencia}</td>
+                        <td style={{ ...S.td, fontSize: 12 }}>
+                          {m.sucursal ? getNomSuc(m.sucursal) : <span style={{ color: BRAND.gray400 }}>—</span>}
+                        </td>
+                        <td style={{ ...S.td, fontSize: 12 }}>
+                          {m.cliente || <span style={{ color: BRAND.gray400 }}>—</span>}
+                        </td>
                         <td style={{ ...S.td, fontSize: 12 }}>{m.usuario}</td>
                         <td style={{ ...S.td, fontSize: 12, maxWidth: 250, color: BRAND.gray600 }}>
                           {m.observacion || <span style={{ color: BRAND.gray400 }}>—</span>}

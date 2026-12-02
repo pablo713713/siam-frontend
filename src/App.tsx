@@ -42,6 +42,8 @@ function RoleRoute({ role, children }: { role: string | string[]; children: Reac
 interface RutaApp { path: string; element: ReactNode; roles?: string[] }
 const ADMIN = ['Administrador'];
 const VENTAS = ['Vendedor', 'Administrador'];
+// Kardex: Administrador (todos los almacenes) o rol Acceso al Kardex (sus almacenes)
+const KARDEX = ['Administrador', 'Acceso al Kardex'];
 const RUTAS: RutaApp[] = [
   // Administrador
   { path: '/dashboard', element: <Dashboard />, roles: ADMIN },
@@ -52,12 +54,13 @@ const RUTAS: RutaApp[] = [
   { path: '/pagos-qr', element: <PagosQr />, roles: ADMIN },
   // Inventario
   { path: '/busqueda', element: <Busqueda /> },
-  { path: '/kardex', element: <Kardex /> },
+  { path: '/kardex', element: <Kardex />, roles: KARDEX },
   { path: '/productos/movimientos', element: <MovimientosAlmacen /> },
   { path: '/productos/historial', element: <HistorialProductos />, roles: ADMIN },
   { path: '/productos/traspasos', element: <HistorialTraspasos />, roles: ['Administrador', 'Encargado de Almacen'] },
-  { path: '/productos/:id', element: <DetalleProducto /> },
-  { path: '/productos/:id/kardex', element: <KardexProducto /> },
+  // Movimientos de todos los almacenes juntos: solo Administrador
+  { path: '/productos/:id', element: <DetalleProducto />, roles: ADMIN },
+  { path: '/productos/:id/kardex', element: <KardexProducto />, roles: KARDEX },
   // Clientes
   { path: '/clientes', element: <PerfilCliente /> },
   // Ventas

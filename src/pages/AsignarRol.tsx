@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import api from '../api/axios';
 import { BRAND, S, btnStyle } from '../components/ui/tokens';
 import type { Almacen, Rol, UsuarioRolResponse } from '../types';
+import { AlmacenesKardexUsuario } from '../components/admin/AlmacenesKardexUsuario';
 import { NuevoUsuarioModal } from '../components/admin/NuevoUsuarioModal';
 
 // Roles que pueden registrar traspasos: a estos usuarios se les asignan almacenes
@@ -159,6 +160,9 @@ export function AsignarRol() {
 
   // La sección de almacenes aparece cuando el usuario tiene un rol que traspasa
   const manejaAlmacenes = rolesUsuario.some((ur) => ROLES_CON_ALMACEN.includes(ur.rol.nombre));
+  // El kardex que puede ver se asigna a quien tiene el rol Acceso al Kardex
+  const tieneKardex = rolesUsuario.some((ur) => ur.rol.nombre === 'Acceso al Kardex');
+  const esAdminSel = rolesUsuario.some((ur) => ur.rol.nombre === 'Administrador');
   const codigosAsignados = almacenesUsuario.map((a) => a.codSuc);
   const codigosHabilitados = almacenes.map((a) => a.codSuc);
   const almacenesDisponibles = almacenes.filter((a) => !codigosAsignados.includes(a.codSuc));
@@ -428,6 +432,15 @@ export function AsignarRol() {
                 </div>
               )}
             </>
+          )}
+
+          {!loadingRoles && tieneKardex && usuarioSel && (
+            <AlmacenesKardexUsuario
+              codUsu={usuarioSel.codUsu}
+              almacenes={almacenes}
+              esAdmin={esAdminSel}
+              onMensaje={flash}
+            />
           )}
         </div>
       )}
