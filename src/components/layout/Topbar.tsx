@@ -1,6 +1,7 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import css from './Topbar.module.css';
+import { CarritoTopbar } from './CarritoTopbar';
 
 const ROUTE_LABELS: Record<string, string> = {
   '/dashboard':   'Dashboard',
@@ -25,6 +26,8 @@ export function Topbar() {
     ? `${usuario.nombre?.[0] ?? ''}${usuario.apellido?.[0] ?? ''}`.toUpperCase()
     : '?';
 
+  const puedeVender = usuario?.roles?.some((r) => r === 'Vendedor' || r === 'Administrador') ?? false;
+
   const pageLabel = ROUTE_LABELS[pathname] ?? pathname.split('/').filter(Boolean).pop() ?? 'SIAM';
 
   return (
@@ -33,6 +36,7 @@ export function Topbar() {
 
       {}
       <div className={css.userArea}>
+        {puedeVender && <CarritoTopbar />}
         <div className={css.avatar}>{initials}</div>
         <span className={css.userName}>{usuario?.alias}</span>
         <button
