@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from '../api/axios';
-import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
+import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import {
   Calendario,
   fmtDate,
@@ -136,10 +136,10 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
 
   return (
     <>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 200 }} />
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 600 }} />
       <div style={{
         position: 'fixed', right: 0, top: 0, bottom: 0, width: 560, maxWidth: '95vw',
-        background: BRAND.white, zIndex: 201, display: 'flex', flexDirection: 'column',
+        background: BRAND.white, zIndex: 601, display: 'flex', flexDirection: 'column',
         boxShadow: '-4px 0 32px rgba(0,0,0,0.18)',
       }}>
         <div style={{ padding: '20px 24px', borderBottom: `1px solid ${BRAND.gray200}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
@@ -147,8 +147,11 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
             <div style={{ fontSize: 11, color: BRAND.gray600, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>Confirmar Venta</div>
             <div style={{ fontSize: 17, fontWeight: 800, color: BRAND.black, fontFamily: 'monospace' }}>{codVenta}</div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: BRAND.gray600 }}>
-            <i className="ti ti-x" style={{ fontSize: 20 }} />
+          <button onClick={onClose} aria-label="Cerrar detalle"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: BRAND.gray600,
+              width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              borderRadius: 6, flexShrink: 0 }}>
+            <i className="ti ti-x" style={{ fontSize: 20 }} aria-hidden="true" />
           </button>
         </div>
 
@@ -195,7 +198,7 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
                 <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.gray600, letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: 10 }}>
                   Productos ({detalle.items.length})
                 </div>
-                <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, overflow: 'hidden' }}>
+                <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, overflowX: 'auto' }}>
                   <table style={S.table}>
                     <thead>
                       <tr>
@@ -244,7 +247,7 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 16, padding: '14px 16px', background: BRAND.black, borderRadius: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 16, flexWrap: 'wrap', padding: '14px 16px', background: BRAND.black, borderRadius: 8 }}>
                 <span style={{ color: BRAND.gray400, fontSize: 13, fontWeight: 600 }}>TOTAL</span>
                 <span style={{ color: BRAND.white, fontSize: 22, fontWeight: 800 }}>{fmtMoney(totalEditado)}</span>
               </div>
@@ -257,7 +260,7 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
 
               {detalle.estado === 'P' && !error && (
                 <div style={{ marginTop: 20 }}>
-                  <button onClick={confirmar} disabled={confirmando} style={{ ...btnStyle('primary'), width: '100%', justifyContent: 'center' }}>
+                  <button onClick={confirmar} disabled={confirmando} className={UI_CLS.btnTouch} style={{ ...btnStyle('primary'), width: '100%', justifyContent: 'center' }}>
                     <i className={`ti ${confirmando ? 'ti-loader-2' : 'ti-check'}`} />
                     {confirmando ? 'Confirmando…' : 'Confirmar venta'}
                   </button>

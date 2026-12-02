@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import api from '../api/axios';
-import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
+import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import type { VendedorFirma } from '../types';
 import { CambioProducto, type ItemLleva } from '../components/devoluciones/CambioProducto';
 
@@ -72,13 +72,16 @@ function detectarTipo(cod: string): TipoDocumento | null {
   return null;
 }
 
+// Overlay con scroll propio: el modal se centra con margin:auto (patrón que
+// no recorta el borde superior cuando el contenido supera la ventana).
 const overlayStyle: React.CSSProperties = {
   position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-  display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px',
+  display: 'flex', zIndex: 600, padding: 16, overflowY: 'auto',
 };
 
 const modalStyle: React.CSSProperties = {
   background: BRAND.white, borderRadius: 12, padding: '28px 32px', maxWidth: 440, width: '100%',
+  margin: 'auto', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto',
   boxShadow: '0 8px 40px rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', gap: 20,
 };
 
@@ -342,14 +345,15 @@ export function Devoluciones() {
   return(
     <div>
       {showConfirm &&(
-        <div style={overlayStyle} onClick={() => !procesando && setShowConfirm(false)}>
+        <div style={overlayStyle} onClick={() => !procesando && setShowConfirm(false)}
+          role="dialog" aria-modal="true" aria-labelledby="dev-confirm-titulo">
           <div style={modalStyle} onClick={e => e.stopPropagation()}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                 <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#ffeaea', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <i className="ti ti-arrow-back-up" style={{ color: BRAND.red, fontSize: 20 }} />
                 </div>
-                <div style={{ fontSize: 17, fontWeight: 800, color: BRAND.black }}>
+                <div id="dev-confirm-titulo" style={{ fontSize: 17, fontWeight: 800, color: BRAND.black }}>
                   {lleva.length ? 'Confirmar cambio de producto' : 'Confirmar devolución'}
                 </div>
               </div>
@@ -420,9 +424,9 @@ export function Devoluciones() {
                   value={passwordVendedor} disabled={procesando}
                   onChange={(e) => setPasswordVendedor(e.target.value)} />
               </div>
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-                <button type="button" style={btnStyle('secondary')} onClick={() => setShowConfirm(false)} disabled={procesando}>Cancelar</button>
-                <button type="submit" style={btnStyle('primary')} disabled={procesando || !codVendedor || !passwordVendedor}>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                <button type="button" style={btnStyle('secondary')} className={UI_CLS.btnTouch} onClick={() => setShowConfirm(false)} disabled={procesando}>Cancelar</button>
+                <button type="submit" style={btnStyle('primary')} className={UI_CLS.btnTouch} disabled={procesando || !codVendedor || !passwordVendedor}>
                   <i className="ti ti-signature" /> {procesando ? 'Firmando…' : 'Firmar y devolver'}
                 </button>
               </div>

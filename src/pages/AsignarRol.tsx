@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import api from '../api/axios';
-import { BRAND, S, btnStyle } from '../components/ui/tokens';
+import { BRAND, S, btnStyle, UI_CLS } from '../components/ui/tokens';
 import type { Almacen, Rol, UsuarioRolResponse } from '../types';
 import { NuevoUsuarioModal } from '../components/admin/NuevoUsuarioModal';
 
@@ -437,15 +437,18 @@ export function AsignarRol() {
         <div
           style={{
             position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+            display: 'flex', overflowY: 'auto', zIndex: 600, padding: 16,
           }}
           onClick={(e) => e.target === e.currentTarget && setShowModal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="asignar-rol-titulo"
         >
           <div style={{
             background: BRAND.white, borderRadius: 12, padding: 28,
-            width: 440, maxWidth: '90vw',
+            width: 440, maxWidth: '90vw', margin: 'auto',
           }}>
-            <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 14 }}>
+            <div id="asignar-rol-titulo" style={{ fontSize: 17, fontWeight: 700, marginBottom: 14 }}>
               Confirmar asignación
             </div>
             <p style={{ fontSize: 14, color: '#444', marginBottom: 24, lineHeight: 1.6 }}>
@@ -454,9 +457,9 @@ export function AsignarRol() {
               a{' '}
               <strong>{usuarioSel?.nomUsu} {usuarioSel?.apUsu}</strong>?
             </p>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-              <button style={btnStyle()} onClick={() => setShowModal(false)}>Cancelar</button>
-              <button style={btnStyle('primary')} onClick={handleAsignar}>Confirmar</button>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button style={btnStyle()} className={UI_CLS.btnTouch} onClick={() => setShowModal(false)}>Cancelar</button>
+              <button style={btnStyle('primary')} className={UI_CLS.btnTouch} onClick={handleAsignar}>Confirmar</button>
             </div>
           </div>
         </div>

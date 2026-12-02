@@ -37,6 +37,26 @@ textarea:focus {
   border-color: #AAAAAA;
 }
 
+/* ─── Variables de diseño responsivas ────────────────────────────────────────
+   Única fuente para el padding de tarjetas (S.card usa var(--card-pad)).
+   Definida aquí (y no en un objeto JS) porque solo las media queries de CSS
+   pueden hacerla cambiar según el ancho de pantalla. */
+:root {
+  --card-pad: 24px;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --card-pad: 16px;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --card-pad: 12px;
+  }
+}
+
 ::-webkit-scrollbar        { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track  { background: transparent; }
 ::-webkit-scrollbar-thumb  { background: #CCCCCC; border-radius: 4px; }

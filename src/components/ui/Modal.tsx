@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
-import { BRAND, S } from './tokens';
+import { useEffect, useId, type ReactNode } from 'react';
+import { S } from './tokens';
+import css from './Modal.module.css';
 
 interface Props {
   titulo: ReactNode;
@@ -12,6 +13,8 @@ interface Props {
 
 /** Panel flotante centrado, compartido por los formularios y confirmaciones. */
 export function Modal({ titulo, icono, ancho = 480, onClose, children, etiqueta }: Props) {
+  const idTitulo = useId();
+
   // Escape cierra la ventana (si se puede cerrar)
   useEffect(() => {
     if (!onClose) return;
@@ -20,19 +23,30 @@ export function Modal({ titulo, icono, ancho = 480, onClose, children, etiqueta 
     return () => window.removeEventListener('keydown', alPresionar);
   }, [onClose]);
 
+  // Mientras el modal está abierto el contenido de fondo no rueda
+  // (el propio overlay tiene su propio scroll interno)
+  useEffect(() => {
+    const anterior = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = anterior; };
+  }, []);
+
   return (
     <div
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 600,
-        display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
-        padding: '5vh 16px', overflowY: 'auto',
-      }}
+      className={css.overlay}
       role="dialog"
       aria-modal="true"
+      aria-labelledby={idTitulo}
     >
-      <div style={{ ...S.card, width: ancho, maxWidth: '100%', marginBottom: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-          <h2 style={{ ...S.cardTitle, marginBottom: 0, flex: 1, display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div
+        className={css.panel}
+        style={{ ...S.card, padding: 0, width: ancho, maxWidth: '100%', marginBottom: 0 }}
+      >
+        <div className={css.header}>
+          <h2
+            id={idTitulo}
+            style={{ ...S.cardTitle, marginBottom: 0, flex: 1, display: 'flex', alignItems: 'center', gap: 8 }}
+          >
             {icono && <i className={`ti ${icono}`} aria-hidden="true" />}
             {titulo}
           </h2>
@@ -40,15 +54,15 @@ export function Modal({ titulo, icono, ancho = 480, onClose, children, etiqueta 
           {onClose && (
             <button
               type="button"
+              className={css.closeBtn}
               onClick={onClose}
               aria-label="Cerrar"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: BRAND.gray600, fontSize: 18, lineHeight: 1, padding: 4 }}
             >
               <i className="ti ti-x" aria-hidden="true" />
             </button>
           )}
         </div>
-        {children}
+        <div className={css.body}>{children}</div>
       </div>
     </div>
   );

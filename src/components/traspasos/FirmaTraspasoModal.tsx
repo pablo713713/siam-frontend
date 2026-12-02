@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../../api/axios';
-import { BRAND, S, badgeStyle, btnStyle } from '../ui/tokens';
+import { BRAND, S, badgeStyle, btnStyle, UI_CLS } from '../ui/tokens';
 import type { TipoTraspasoRegistro as TipoTraspaso, VendedorFirma } from '../../types';
 
 interface Props {
@@ -88,8 +88,8 @@ export function FirmaTraspasoModal({
   return (
     <div
       style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 300,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
+        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 600,
+        display: 'flex', overflowY: 'auto', padding: 16,
       }}
       role="dialog"
       aria-modal="true"
@@ -97,7 +97,7 @@ export function FirmaTraspasoModal({
     >
       <form
         onSubmit={confirmar}
-        style={{ ...S.card, width: 440, maxWidth: '100%', marginBottom: 0 }}
+        style={{ ...S.card, width: 440, maxWidth: '100%', marginBottom: 0, margin: 'auto' }}
         autoComplete="off"
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
@@ -204,11 +204,11 @@ export function FirmaTraspasoModal({
           La fecha y hora de la firma las registra el servidor (hora de Bolivia).
         </p>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-          <button type="button" style={btnStyle('ghost')} onClick={onCancel} disabled={enviando || verificando}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          <button type="button" style={btnStyle('ghost')} className={UI_CLS.btnTouch} onClick={onCancel} disabled={enviando || verificando}>
             Cancelar
           </button>
-          <button type="submit" style={btnStyle('primary')} disabled={!puedeConfirmar}>
+          <button type="submit" style={btnStyle('primary')} className={UI_CLS.btnTouch} disabled={!puedeConfirmar}>
             <i className={`ti ${enPaso1 ? 'ti-arrow-right' : 'ti-signature'}`} aria-hidden="true" />
             {enPaso1
               ? (verificando ? 'Verificando…' : 'Firmar y pasar al vendedor')

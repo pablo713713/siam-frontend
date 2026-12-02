@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import api from '../api/axios';
-import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
+import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 
 export interface VentaResumen {
   codVenta: string;
@@ -331,10 +331,10 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
 
   return (
     <>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 200 }} />
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 600 }} />
       <div style={{
         position: 'fixed', right: 0, top: 0, bottom: 0, width: 520, maxWidth: '95vw',
-        background: BRAND.white, zIndex: 201, display: 'flex', flexDirection: 'column',
+        background: BRAND.white, zIndex: 601, display: 'flex', flexDirection: 'column',
         boxShadow: '-4px 0 32px rgba(0,0,0,0.18)',
       }}>
         <div style={{ padding: '20px 24px', borderBottom: `1px solid ${BRAND.gray200}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
@@ -342,8 +342,11 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
             <div style={{ fontSize: 11, color: BRAND.gray600, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>Detalle de Venta</div>
             <div style={{ fontSize: 17, fontWeight: 800, color: BRAND.black, fontFamily: 'monospace' }}>{codVenta}</div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: BRAND.gray600 }}>
-            <i className="ti ti-x" style={{ fontSize: 20 }} />
+          <button onClick={onClose} aria-label="Cerrar detalle"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: BRAND.gray600,
+              width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              borderRadius: 6, flexShrink: 0 }}>
+            <i className="ti ti-x" style={{ fontSize: 20 }} aria-hidden="true" />
           </button>
         </div>
 
@@ -382,7 +385,7 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
                 <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.gray600, letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: 10 }}>
                   Productos ({detalle.items.length})
                 </div>
-                <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, overflow: 'hidden' }}>
+                <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, overflowX: 'auto' }}>
                   <table style={S.table}>
                     <thead>
                       <tr>
@@ -481,7 +484,7 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
 
               {detalle.estado !== 'A' && (
                 <div style={{ marginTop: 20 }}>
-                  <button onClick={anular} disabled={anulando} style={btnStyle('danger')}>
+                  <button onClick={anular} disabled={anulando} className={UI_CLS.btnTouch} style={btnStyle('danger')}>
                     <i className={`ti ${anulando ? 'ti-loader-2' : 'ti-ban'}`} />
                     {anulando ? 'Anulando…' : 'Anular venta'}
                   </button>
