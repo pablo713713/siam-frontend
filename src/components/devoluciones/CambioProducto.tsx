@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import api from '../../api/axios';
 import { BRAND, S, btnStyle } from '../ui/tokens';
 import type { Producto } from '../../types';
+import { precioBaseBs, useDolarParalelo } from '../../utils/precios';
+import { PrecioEnteroInput } from '../ui/PrecioEnteroInput';
 
 /** Producto que el cliente se lleva en un cambio (precio unitario en Bs). */
 export interface ItemLleva {
@@ -11,6 +13,8 @@ export interface ItemLleva {
   cantidad: number;
   precio: number;
   precioLista: number;
+  /** Precio Mayor en Bs redondeado hacia arriba: no se puede cobrar menos. */
+  precioMinimo: number;
   stockMotorZone: number;
 }
 
@@ -33,16 +37,9 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
   const [query, setQuery] = useState('');
   const [resultados, setResultados] = useState<Producto[]>([]);
   const [buscando, setBuscando] = useState(false);
-  const [tipoCambio, setTipoCambio] = useState(1);
+  const { tipoCambio, error: errorTc } = useDolarParalelo();
   const [aviso, setAviso] = useState('');
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Mismo tipo de cambio que la venta: precio en Bs = precio lista USD × dólar paralelo
-  useEffect(() => {
-    api.get('/ventas/dolar-paralelo/vigente')
-      .then(({ data }) => setTipoCambio(Number(data.tipoCambio) || 1))
-      .catch(() => setTipoCambio(1));
-  }, []);
 
   const buscar = (val: string) => {
     setQuery(val);
@@ -62,7 +59,9 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
   };
 
   const agregar = async (p: Producto) => {
-    if (!p.idFab || !p.plisPro) return;
+    // Igual que una venta: precio base = Mayor en Bs redondeado hacia arriba (y es el mínimo)
+    const base = precioBaseBs(p, tipoCambio);
+    if (!p.idFab || base <= 0) return;
     setAviso('');
     if (items.some((it) => it.idFab === p.idFab)) {
       onChange(items.map((it) => (it.idFab === p.idFab ? { ...it, cantidad: it.cantidad + 1 } : it)));
@@ -72,10 +71,10 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
         const { data } = await api.get<{ stockMotorZone: number }>(`/productos/stock-fab/${p.idFab}`);
         stockMotorZone = Number(data.stockMotorZone) || 0;
       } catch { /* se valida igual en la API */ }
-      const precio = Math.round(Number(p.plisPro) * tipoCambio * 100) / 100;
+      const lista = Math.round((Number(p.plisPro) || 0) * (tipoCambio ?? 0) * 100) / 100;
       onChange([...items, {
         idFab: p.idFab, codFab: p.codFab ?? '', descPro: p.descPro,
-        cantidad: 1, precio, precioLista: precio, stockMotorZone,
+        cantidad: 1, precio: base, precioLista: lista || base, precioMinimo: base, stockMotorZone,
       }]);
       if (stockMotorZone < 1) {
         setAviso(`"${p.descPro}" no tiene stock en MOTOR ZONE: pide un traspaso antes de hacer el cambio.`);
@@ -121,12 +120,12 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
             {buscando && <div style={{ padding: 10, fontSize: 12, color: BRAND.gray600 }}>Buscando…</div>}
             {resultados.map((p) => (
               <button
-                key={`${p.idFab}-${p.id}`} type="button" onClick={() => void agregar(p)} disabled={!p.plisPro || !p.idFab}
+                key={`${p.idFab}-${p.id}`} type="button" onClick={() => void agregar(p)} disabled={!p.idFab || precioBaseBs(p, tipoCambio) <= 0}
                 style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', border: 0, borderBottom: `1px solid ${BRAND.gray200}`, background: 'none', cursor: 'pointer' }}
               >
                 <div style={{ fontWeight: 600, fontSize: 13 }}>{p.descPro}</div>
                 <div style={{ fontSize: 11, color: BRAND.gray600 }}>
-                  {p.codFab} · {p.marca ?? '—'} · Bs {((Number(p.plisPro) || 0) * tipoCambio).toFixed(2)}
+                  {p.codFab} · {p.marca ?? '—'} · Mayor {precioBaseBs(p, tipoCambio) ? `Bs ${precioBaseBs(p, tipoCambio)}` : '—'}
                 </div>
               </button>
             ))}
@@ -134,6 +133,7 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
         )}
       </div>
 
+      {errorTc && <div style={{ ...S.errorBanner, marginBottom: 10 }} role="alert">{errorTc}</div>}
       {aviso && <div style={{ ...S.errorBanner, marginBottom: 10 }} role="alert">{aviso}</div>}
 
       {items.length > 0 && (
@@ -164,10 +164,10 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
                     />
                   </td>
                   <td style={{ ...S.td, width: 120 }}>
-                    <input
-                      type="number" min={0.01} step={0.01} style={S.input} disabled={disabled} value={it.precio}
-                      onChange={(e) => actualizar(it.idFab, { precio: Math.max(0, Number(e.target.value) || 0) })}
-                      aria-label={`Precio de ${it.descPro}`}
+                    <PrecioEnteroInput
+                      valor={it.precio} minimo={it.precioMinimo ?? 0} disabled={disabled} width={100}
+                      onChange={(n) => actualizar(it.idFab, { precio: n })}
+                      ariaLabel={`Precio de ${it.descPro}`}
                     />
                   </td>
                   <td style={{ ...S.td, textAlign: 'right', fontWeight: 700 }}>{fmtMoney(it.cantidad * it.precio)}</td>

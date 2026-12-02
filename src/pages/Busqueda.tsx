@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { EditarProductoModal } from '../components/productos/EditarProductoModal';
 import { useNavigate } from 'react-router-dom';
 import css from './Busqueda.module.css';
+import { fmtBs, useDolarParalelo } from '../utils/precios';
 
 interface BusquedaProps {
   quickSearch?: string;
@@ -36,6 +37,8 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
   const { usuario } = useAuth();
   // Editar productos: solo Administrador (el backend también lo exige)
   const esAdmin = usuario?.roles?.includes('Administrador') ?? false;
+  // Precios en Bs: los de la BD están en dólares × dólar paralelo vigente
+  const { tipoCambio, error: errorTc } = useDolarParalelo();
   const [editando, setEditando] = useState(false);
   const [aviso, setAviso] = useState('');
 
@@ -133,6 +136,7 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
       </div>
 
       {aviso && <div style={S.successBanner} role="status">{aviso}</div>}
+      {errorTc && <div style={S.errorBanner} role="alert">{errorTc} Los precios no se pueden mostrar en Bs.</div>}
 
       {}
       {searched && (
@@ -171,7 +175,8 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                       <th style={{ ...S.th, textAlign: 'right' }}>P. Fact</th>
                       <th style={{ ...S.th, textAlign: 'right' }}>P. Detalle</th>
                       <th style={{ ...S.th, textAlign: 'right' }}>P. Mayor</th>
-                      <th style={{ ...S.th, textAlign: 'right' }}>P. CIIF</th>
+                      {/* El costo (CIIF) solo lo ve el administrador */}
+                      {esAdmin && <th style={{ ...S.th, textAlign: 'right' }}>P. CIIF</th>}
                       <th style={S.th}>Estado</th>
                       <th style={S.th}></th>
                     </tr>
@@ -186,10 +191,10 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                         <td style={{ ...S.td, fontSize: 12 }}>{p.codFab ?? '—'}</td>
                         <td style={S.td}>{p.marca ?? '—'}</td>
                         <td style={{ ...S.td, fontWeight: 600, maxWidth: 280 }}>{p.descPro}</td>
-                        <td style={{ ...S.td, textAlign: 'right' }}>{p.plisPro ? `$${p.plisPro.toFixed(2)}` : '—'}</td>
-                        <td style={{ ...S.td, textAlign: 'right' }}>{p.pminPro ? `$${p.pminPro.toFixed(2)}` : '—'}</td>
-                        <td style={{ ...S.td, textAlign: 'right' }}>{p.pmayPro ? `$${p.pmayPro.toFixed(2)}` : '—'}</td>
-                        <td style={{ ...S.td, textAlign: 'right' }}>{p.ciffSus ? `$${p.ciffSus.toFixed(2)}` : '—'}</td>
+                        <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }}>{fmtBs(p.plisPro, tipoCambio)}</td>
+                        <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }}>{fmtBs(p.pminPro, tipoCambio)}</td>
+                        <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }}>{fmtBs(p.pmayPro, tipoCambio)}</td>
+                        {esAdmin && <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }}>{fmtBs(p.ciffSus, tipoCambio)}</td>}
                         <td style={S.td}>
                           <span style={badgeStyle(p.estado === 'A' ? 'green' : 'red')}>
                             {p.estado === 'A' ? 'Activo' : p.estado ?? '—'}

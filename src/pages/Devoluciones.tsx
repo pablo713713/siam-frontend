@@ -211,7 +211,8 @@ export function Devoluciones() {
   const totalLleva = lleva.reduce((s, it) => s + it.cantidad * it.precio, 0);
   // > 0: el cliente paga la diferencia · < 0: se le devuelve
   const diferencia = Math.round((totalLleva - totalDevolver) * 100) / 100;
-  const llevaInvalido = lleva.some((it) => !(it.precio > 0) || it.cantidad < 1);
+  // Precio entero, nunca por debajo del Mayor (igual que una venta)
+  const llevaInvalido = lleva.some((it) => !(it.precio > 0) || !Number.isInteger(it.precio) || it.precio < (it.precioMinimo ?? 0) || it.cantidad < 1);
 
   const documentoBloqueado = doc
     ? (doc.tipo === 'VENTA' ? doc.estado === 'A' : doc.estado !== 'A')
@@ -242,7 +243,7 @@ export function Devoluciones() {
       ...(lleva.length ? {
         lleva: lleva.map((it) => ({
           id_fab: it.idFab, cod_fab: it.codFab, cantidad: it.cantidad,
-          precio: Math.round(it.precio * 100) / 100, prec_lista: it.precioLista,
+          precio: it.precio, prec_lista: it.precioLista,
         })),
       } : {}),
     };
