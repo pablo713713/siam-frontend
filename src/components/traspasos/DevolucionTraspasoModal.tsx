@@ -100,8 +100,8 @@ export function DevolucionTraspasoModal({ traspaso, nombreUsuario, onClose, onRe
               {pendientes.map((it) => (
                 <tr key={it.idFab}>
                   <td style={S.td}>
-                    <div style={{ fontWeight: 600 }}>{it.descPro ?? '—'}</div>
-                    <div style={{ fontSize: 11, color: BRAND.gray600 }}>{it.codFab}</div>
+                    <div style={{ fontWeight: 600 }}>{it.codFab}</div>
+                    <div style={{ fontSize: 11, color: BRAND.gray600 }}>{it.descPro ?? '—'}</div>
                   </td>
                   <td style={{ ...S.td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{it.porDevolver}</td>
                   <td style={S.td}>

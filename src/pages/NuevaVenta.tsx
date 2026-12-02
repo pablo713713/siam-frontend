@@ -341,8 +341,8 @@ export function NuevaVenta() {
               {productoResults.map((p) => (
                 <div key={p.idFab} style={{ padding: '10px 14px', borderBottom: `1px solid ${BRAND.gray200}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.descPro}</div>
-                    <div style={{ fontSize: 11, color: BRAND.gray600 }}>{p.codFab} · {p.marca ?? '—'} · <strong>${p.plisPro?.toFixed(2) ?? '—'}</strong></div>
+                    <div style={{ fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.codFab}</div>
+                    <div style={{ fontSize: 11, color: BRAND.gray600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.descPro} · {p.marca ?? '—'} · <strong>${p.plisPro?.toFixed(2) ?? '—'}</strong></div>
                   </div>
                   <button style={btnStyle('primary')} onClick={() => agregarAlCarrito(p)} disabled={!p.plisPro || !p.idFab}>
                     <i className="ti ti-plus" /> Agregar
@@ -381,8 +381,8 @@ export function NuevaVenta() {
                     <>
                       <tr key={item.idFab} style={{ verticalAlign: 'top' }}>
                         <td style={S.td}>
-                          <div style={{ fontWeight: 600, fontSize: 13 }}>{item.descPro}</div>
-                          <div style={{ fontSize: 11, color: BRAND.gray600 }}>{item.codFab}</div>
+                          <div style={{ fontWeight: 600, fontSize: 13 }}>{item.codFab}</div>
+                          <div style={{ fontSize: 11, color: BRAND.gray600 }}>{item.descPro}</div>
                           <div style={{ fontSize: 11, marginTop: 4, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                             <span style={{ color: BRAND.gray600 }}>MZ: <strong style={{ color: item.stockMotorZone > 0 ? '#1a7a40' : BRAND.red }}>{item.stockMotorZone}</strong></span>
                             <span style={{ color: BRAND.gray600 }}>Total: <strong>{item.totalStock}</strong></span>

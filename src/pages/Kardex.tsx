@@ -216,9 +216,9 @@ export function Kardex() {
                       background: productoSel?.id === p.id ? '#f3f8ff' : 'transparent',
                     }}
                   >
-                    <div style={{ fontWeight: 600, fontSize: 13, color: BRAND.black }}>{p.descPro}</div>
+                    <div style={{ fontWeight: 600, fontSize: 13, color: BRAND.black }}>{p.codFab ?? '—'}</div>
                     <div style={{ fontSize: 11, color: BRAND.gray600 }}>
-                      {p.codFab ?? '—'} · {p.marca ?? '—'}{p.codPro ? ` · ${p.codPro}` : ''}
+                      {p.descPro ?? '—'} · {p.marca ?? '—'}{p.codPro ? ` · ${p.codPro}` : ''}
                     </div>
                   </button>
                 ))}
@@ -288,9 +288,9 @@ export function Kardex() {
                       className={css.tableRow}
                     >
                       <td style={{ ...S.td, fontSize: 12, color: BRAND.gray600 }}>{p.codPro ?? '—'}</td>
-                      <td style={{ ...S.td, fontSize: 12 }}>{p.codFab ?? '—'}</td>
+                      <td style={{ ...S.td, fontSize: 12, fontWeight: 600 }}>{p.codFab ?? '—'}</td>
                       <td style={S.td}>{p.marca ?? '—'}</td>
-                      <td style={{ ...S.td, fontWeight: 600, maxWidth: 320 }}>{p.descPro}</td>
+                      <td style={{ ...S.td, maxWidth: 320 }}>{p.descPro}</td>
                       <td style={S.td}>
                         <span style={badgeStyle(p.estado === 'A' ? 'green' : 'red')}>
                           {p.estado === 'A' ? 'Activo' : p.estado ?? '—'}

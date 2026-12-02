@@ -214,8 +214,8 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
                         return (
                           <tr key={`${it.idFab}-${i}`} style={{ background: i % 2 === 0 ? BRAND.white : BRAND.gray50 }}>
                             <td style={S.td}>
-                              <div style={{ fontWeight: 600, fontSize: 13 }}>{it.descPro}</div>
-                              <div style={{ fontSize: 11, color: BRAND.gray600, fontFamily: 'monospace' }}>{it.codFab}</div>
+                              <div style={{ fontWeight: 600, fontSize: 13, fontFamily: 'monospace' }}>{it.codFab}</div>
+                              <div style={{ fontSize: 11, color: BRAND.gray600 }}>{it.descPro}</div>
                             </td>
                             <td style={{ ...S.td, textAlign: 'center' as const }}>{it.cantidad}</td>
                             <td style={{ ...S.td, textAlign: 'right' as const, color: BRAND.gray600 }}>{fmtMoney(Number(it.precioVenta))}</td>

@@ -408,13 +408,13 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
                             }}
                           >
                             <td style={S.td}>
-                              <div style={{ fontWeight: 600, fontSize: 13 }}>
+                              <div style={{ fontWeight: 600, fontSize: 13, fontFamily: 'monospace' }}>{it.codFab}</div>
+                              <div style={{ fontSize: 11, color: BRAND.gray600 }}>
                                 {it.descPro}
                                 {esTotalmenteDevuelto && (
                                   <span style={{ ...badgeStyle('red'), marginLeft: 6, fontSize: 10 }}>Totalmente Devuelto</span>
                                 )}
                               </div>
-                              <div style={{ fontSize: 11, color: BRAND.gray600, fontFamily: 'monospace' }}>{it.codFab}</div>
                             </td>
 
                             <td style={{ ...S.td, textAlign: 'center' as const }}>

@@ -615,9 +615,9 @@ export function Devoluciones() {
                         return (
                           <tr key={it.idFab} style={{ background: activo ? '#e6f9ee' : i % 2 === 0 ? BRAND.white : BRAND.gray50, transition: 'background 0.15s' }}>
                             <td style={S.td}>
-                              <div style={{ fontWeight: 600, fontSize: 13 }}>{it.descPro}</div>
+                              <div>{it.descPro}</div>
                             </td>
-                            <td style={{ ...S.td, fontFamily: 'monospace', fontSize: 12, color: BRAND.gray600 }}>{it.codFab}</td>
+                            <td style={{ ...S.td, fontFamily: 'monospace', fontSize: 12, color: BRAND.black, fontWeight: 600 }}>{it.codFab}</td>
                             <td style={{ ...S.td, textAlign: 'center' as const }}>
                               <span style={badgeStyle('gray')}>{it.cantidadDisponible}</span>
                             </td>

@@ -254,8 +254,8 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
                 {productoResults.map((p) => (
                   <div key={p.idFab} style={{ padding: '10px 12px', borderBottom: '1px solid #f5f5f5', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.descPro}</div>
-                      <div style={{ fontSize: 11, color: '#888' }}>{p.codFab} · ${p.plisPro?.toFixed(2) ?? '—'}</div>
+                      <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.codFab}</div>
+                      <div style={{ fontSize: 11, color: '#888', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.descPro} · ${p.plisPro?.toFixed(2) ?? '—'}</div>
                     </div>
                     <button onClick={() => agregarAlCarrito(p)} disabled={!p.plisPro || !p.idFab}
                       style={{ background: '#d72626', color: '#fff', border: 'none', borderRadius: 5, padding: '6px 10px', fontSize: 12, cursor: 'pointer' }}>
@@ -284,7 +284,8 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
                   {carrito.map((item) => (
                     <tr key={item.idFab}>
                       <td>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>{item.descPro}</div>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>{item.codFab}</div>
+                        <div style={{ fontSize: 11, color: '#888', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.descPro}</div>
                         <div style={{ fontSize: 10, color: item.cantidad > item.stockMotorZone ? '#D72626' : '#888' }}>
                           MZ: {item.stockMotorZone} · Total: {item.totalStock}
                           {item.cantidad > item.stockMotorZone && ' · falta en MOTOR ZONE (requiere traspaso)'}

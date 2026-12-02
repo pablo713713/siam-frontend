@@ -124,9 +124,9 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
                 key={`${p.idFab}-${p.id}`} type="button" onClick={() => void agregar(p)} disabled={!p.plisPro || !p.idFab}
                 style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', border: 0, borderBottom: `1px solid ${BRAND.gray200}`, background: 'none', cursor: 'pointer' }}
               >
-                <div style={{ fontWeight: 600, fontSize: 13 }}>{p.descPro}</div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>{p.codFab}</div>
                 <div style={{ fontSize: 11, color: BRAND.gray600 }}>
-                  {p.codFab} · {p.marca ?? '—'} · Bs {((Number(p.plisPro) || 0) * tipoCambio).toFixed(2)}
+                  {p.descPro} · {p.marca ?? '—'} · Bs {((Number(p.plisPro) || 0) * tipoCambio).toFixed(2)}
                 </div>
               </button>
             ))}
@@ -150,8 +150,8 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
               {items.map((it) => (
                 <tr key={it.idFab}>
                   <td style={S.td}>
-                    <div style={{ fontWeight: 600, fontSize: 13 }}>{it.descPro}</div>
-                    <div style={{ fontSize: 11, color: BRAND.gray600 }}>{it.codFab}</div>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>{it.codFab}</div>
+                    <div style={{ fontSize: 11, color: BRAND.gray600 }}>{it.descPro}</div>
                   </td>
                   <td style={{ ...S.td, textAlign: 'center', color: it.cantidad > it.stockMotorZone ? BRAND.red : undefined, fontWeight: 600 }}>
                     {it.stockMotorZone}

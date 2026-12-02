@@ -188,9 +188,9 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                         onClick={() => seleccionarProducto(p)}
                         className={`${css.tableRow} ${productoSel === p ? css.tableRowSelected : ''}`}
                       >
-                        <td style={{ ...S.td, fontSize: 12 }}>{p.codFab ?? '—'}</td>
+                        <td style={{ ...S.td, fontSize: 12, fontWeight: 600 }}>{p.codFab ?? '—'}</td>
                         <td style={S.td}>{p.marca ?? '—'}</td>
-                        <td style={{ ...S.td, fontWeight: 600, maxWidth: 280 }}>{p.descPro}</td>
+                        <td style={{ ...S.td, maxWidth: 280 }}>{p.descPro}</td>
                         <td style={{ ...S.td, textAlign: 'right' }}>{p.plisPro ? `$${p.plisPro.toFixed(2)}` : '—'}</td>
                         <td style={{ ...S.td, textAlign: 'right' }}>{p.pminPro ? `$${p.pminPro.toFixed(2)}` : '—'}</td>
                         <td style={{ ...S.td, textAlign: 'right' }}>{p.pmayPro ? `$${p.pmayPro.toFixed(2)}` : '—'}</td>
