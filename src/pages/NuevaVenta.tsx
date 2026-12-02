@@ -4,7 +4,11 @@ import { BRAND, S, btnStyle } from '../components/ui/tokens';
 import type { ClienteVenta } from '../types';
 import { fmtBs, precioBaseBs, useDolarParalelo } from '../utils/precios';
 import { PrecioEnteroInput } from '../components/ui/PrecioEnteroInput';
-import { EVENTO_PARA_VENTA, tomarProductosParaVenta, type ProductoCarrito } from '../utils/carritoBusqueda';
+import { EVENTO_PARA_VENTA, VENTA_EN_REVISION, tomarProductosParaVenta, type ProductoCarrito } from '../utils/carritoBusqueda';
+import { FormaPagoModal, type Pago } from '../components/ventas/FormaPagoModal';
+import { RevisionModal } from '../components/ventas/RevisionModal';
+import { imprimirBoletaVenta } from '../utils/boletaVenta';
+import { mensajeError } from '../utils/errores';
 import { useNavigate } from 'react-router-dom';
 
 const COD_CLI_OCASIONAL = 1;
@@ -43,6 +47,22 @@ interface ItemCarrito {
   plisPro: number;
   pminPro: number;
   pmayPro: number;
+}
+
+/** Venta ya registrada que espera la revisión (se guarda en el navegador). */
+interface VentaHecha {
+  codVenta: string;
+  total: number;
+  pagoQr: string | null;
+}
+
+function leerVentaHecha(): VentaHecha | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(VENTA_EN_REVISION) ?? 'null') as VentaHecha | null;
+    return v?.codVenta ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 function nuevoItem(p: ProductoCarrito, stock: StockFab, tipoCambio: number | null): ItemCarrito {
@@ -103,6 +123,11 @@ export function NuevaVenta() {
   const [loadingCliente, setLoadingCliente]   = useState(false);
   const [loading, setLoading]                 = useState(false);
   const [msg, setMsg]                         = useState<{ text: string; type: 'ok' | 'err' } | null>(null);
+  // Flujo al confirmar: forma de pago → venta registrada → boleta / revisión → nueva venta
+  const [ventaHecha, setVentaHecha]           = useState<VentaHecha | null>(leerVentaHecha);
+  const [pidiendoPago, setPidiendoPago]       = useState(false);
+  const [revisando, setRevisando]             = useState(false);
+  const [imprimiendo, setImprimiendo]         = useState(false);
   const [expandedStock, setExpandedStock]     = useState<number | null>(null);
   const navigate = useNavigate();
   const debounceCliente = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -224,9 +249,17 @@ export function NuevaVenta() {
         return;
       }
     }
+    // La venta se registra recién al elegir la forma de pago (FormaPagoModal)
+    setPidiendoPago(true);
+  };
+
+  // Registra la preventa con la forma de pago. Si falla, el modal muestra el error
+  // y se puede elegir otra forma de pago: no se registra nada.
+  const registrarVenta = async (pago: Pago) => {
+    if (!clienteSel || !tipoCambio) return;
     setLoading(true);
     try {
-      const { data } = await api.post('/ventas', {
+      const { data } = await api.post<{ cod_venta: string; total: number; pagoQr: string | null }>('/ventas', {
         cod_cli: clienteSel.codCli,
         cod_suc: COD_SUC_MOTORZONE,
         factura: false,
@@ -241,29 +274,103 @@ export function NuevaVenta() {
           prec_lista: Math.round(i.plisPro * tipoCambio * 100) / 100,
           existencia: i.cantidad,
         })),
+        pago,
       });
-      flash(`Venta ${data.cod_venta} enviada a Confirmar Venta.`);
-      setCarrito([]);
-      setClienteSel(null);
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(STORAGE_CLI);
-    } catch (err: unknown) {
-      const m = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      flash(m ?? 'Error al registrar la venta.', 'err');
+      const hecha: VentaHecha = { codVenta: data.cod_venta, total: Number(data.total), pagoQr: data.pagoQr ?? null };
+      // La pantalla no se limpia: queda bloqueada hasta que se haga la revisión
+      localStorage.setItem(VENTA_EN_REVISION, JSON.stringify(hecha));
+      setVentaHecha(hecha);
+      setPidiendoPago(false);
+      flash(`Venta ${data.cod_venta} registrada y enviada a Confirmar venta. Falta la revisión.`);
     } finally {
       setLoading(false);
     }
   };
 
+  const limpiarPantalla = () => {
+    setCarrito([]);
+    setClienteSel(null);
+    setVentaHecha(null);
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_CLI);
+    localStorage.removeItem(VENTA_EN_REVISION);
+  };
+
+  const ventaRevisada = (codVenta: string, revisor: string) => {
+    setRevisando(false);
+    limpiarPantalla();
+    flash(revisor ? `Venta ${codVenta} revisada por ${revisor}. Lista para una nueva venta.` : `La venta ${codVenta} ya estaba revisada. Lista para una nueva venta.`);
+  };
+
+  const imprimirBoleta = async () => {
+    if (!ventaHecha) return;
+    setImprimiendo(true);
+    try {
+      await imprimirBoletaVenta(ventaHecha.codVenta);
+    } catch (err) {
+      flash(mensajeError(err, 'No se pudo imprimir la boleta.'), 'err');
+    } finally {
+      setImprimiendo(false);
+    }
+  };
+
+  // Al abrir la pantalla con una venta pendiente de revisión (p. ej. tras recargar),
+  // si ya se revisó o se anuló, se libera la pantalla.
+  useEffect(() => {
+    const pendiente = leerVentaHecha();
+    if (!pendiente) return;
+    api.get<{ revisadoPor?: string | null; estado: string }>(`/ventas/${pendiente.codVenta}`)
+      .then(({ data }) => {
+        if (data.revisadoPor) ventaRevisada(pendiente.codVenta, data.revisadoPor);
+        else if (data.estado === 'A') { limpiarPantalla(); flash(`La venta ${pendiente.codVenta} fue anulada.`, 'err'); }
+      })
+      .catch(() => { /* sin conexión: sigue pidiendo la revisión */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const cancelarVenta = () => {
+    if (ventaHecha) return;
     setCarrito([]);
     setClienteSel(null);
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(STORAGE_CLI);
   };
 
+  const unidades = carrito.reduce((s, i) => s + i.cantidad, 0);
+
   return (
     <div>
+      {/* Venta registrada: boleta y revisión. La pantalla se libera al revisar. */}
+      {ventaHecha && (
+        <div style={{
+          ...S.card, borderLeft: `4px solid ${ventaHecha.pagoQr ? '#d9a400' : '#1a7a40'}`,
+          background: ventaHecha.pagoQr ? '#fffbea' : '#f3fbf6',
+        }} role="status">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: BRAND.black }}>
+                <i className="ti ti-circle-check" aria-hidden="true" style={{ color: '#1a7a40' }} /> Venta{' '}
+                <span style={{ fontFamily: 'monospace' }}>{ventaHecha.codVenta}</span> registrada · Bs {ventaHecha.total}
+              </div>
+              <div style={{ fontSize: 12, color: BRAND.gray600, marginTop: 4 }}>
+                {ventaHecha.pagoQr ? <>Pagada por <strong>QR</strong> a la cuenta de <strong>{ventaHecha.pagoQr}</strong>. </> : <>Pago en <strong>efectivo</strong>. </>}
+                Ya está en Confirmar venta. Para empezar otra venta falta la <strong>revisión</strong>.
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button style={btnStyle('secondary')} onClick={() => void imprimirBoleta()} disabled={imprimiendo}>
+                <i className="ti ti-printer" aria-hidden="true" /> {imprimiendo ? 'Preparando…' : 'Imprimir boleta'}
+              </button>
+              <button style={btnStyle('primary')} onClick={() => setRevisando(true)}>
+                <i className="ti ti-checklist" aria-hidden="true" /> Realizar revisión
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mientras espera la revisión, la venta no se puede modificar */}
+      <fieldset disabled={!!ventaHecha} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       {/* Cliente */}
       <div style={S.card}>
         <div style={S.cardTitle}>Cliente</div>
@@ -480,6 +587,8 @@ export function NuevaVenta() {
         </div>
       )}
 
+      </fieldset>
+
       {errorTc && (
         <div style={{ padding: '10px 16px', borderRadius: 8, marginBottom: 16, background: '#ffeaea', color: BRAND.red, fontSize: 13, fontWeight: 600 }}>
           {errorTc}
@@ -492,15 +601,36 @@ export function NuevaVenta() {
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-        <button style={btnStyle()} onClick={cancelarVenta} disabled={loading}>
-          <i className="ti ti-x" /> Cancelar
-        </button>
-        <button style={btnStyle('primary')} onClick={confirmarVenta} disabled={loading || !carrito.length || !clienteSel || !tipoCambio || bajoMinimo.length > 0}>
-          <i className="ti ti-check" />
-          {loading ? 'Registrando…' : `Confirmar venta · Bs ${totalCarrito}`}
-        </button>
-      </div>
+      {!ventaHecha && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+          <button style={btnStyle()} onClick={cancelarVenta} disabled={loading}>
+            <i className="ti ti-x" /> Cancelar
+          </button>
+          <button style={btnStyle('primary')} onClick={confirmarVenta} disabled={loading || !carrito.length || !clienteSel || !tipoCambio || bajoMinimo.length > 0}>
+            <i className="ti ti-check" />
+            {loading ? 'Registrando…' : `Confirmar venta · Bs ${totalCarrito}`}
+          </button>
+        </div>
+      )}
+
+      {pidiendoPago && (
+        <FormaPagoModal
+          titulo="Forma de pago"
+          total={totalCarrito}
+          onConfirmar={registrarVenta}
+          onClose={() => setPidiendoPago(false)}
+        />
+      )}
+
+      {revisando && ventaHecha && (
+        <RevisionModal
+          codVenta={ventaHecha.codVenta}
+          productos={carrito.length}
+          unidades={unidades}
+          onRevisada={(revisor) => ventaRevisada(ventaHecha.codVenta, revisor)}
+          onClose={() => setRevisando(false)}
+        />
+      )}
     </div>
   );
 }

@@ -26,6 +26,7 @@ import { HistorialTraspasos } from './pages/HistorialTraspasos';
 import { HistorialProductos } from './pages/HistorialProductos';
 import { CreditosAbiertos } from './pages/CreditosAbiertos';
 import { Auditoria } from './pages/Auditoria';
+import { PagosQr } from './pages/PagosQr';
 
 
 function RoleRoute({ role, children }: { role: string | string[]; children: React.ReactNode }) {
@@ -48,6 +49,7 @@ const RUTAS: RutaApp[] = [
   { path: '/asignar-rol', element: <AsignarRol />, roles: ADMIN },
   { path: '/tipo-cambio', element: <TipoCambio />, roles: ADMIN },
   { path: '/auditoria', element: <Auditoria />, roles: ADMIN },
+  { path: '/pagos-qr', element: <PagosQr />, roles: ADMIN },
   // Inventario
   { path: '/busqueda', element: <Busqueda /> },
   { path: '/kardex', element: <Kardex /> },

@@ -5,6 +5,7 @@ import css from './Creditos.module.css';
 import { NuevoCreditoModal } from './NuevoCreditoModal';
 import { useSearchParams } from 'react-router-dom';
 import { imprimirBoletaCredito } from '../utils/boletaCredito';
+import { FormaPagoModal, type Pago } from '../components/ventas/FormaPagoModal';
 
 const money = (value: number) => new Intl.NumberFormat('es-BO', { style: 'currency', currency: 'BOB' }).format(value);
 const date = (value: string) => { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' }); };
@@ -53,12 +54,19 @@ export function Creditos() {
   const creditosSeleccionados = detalle?.creditos.filter((credito) => seleccionados.includes(credito.codCre)) ?? [];
   const totalSeleccionado = creditosSeleccionados.reduce((sum, credito) => sum + credito.saldo, 0);
   const alternarCredito = (codCre: string) => setSeleccionados((actuales) => actuales.includes(codCre) ? actuales.filter((codigo) => codigo !== codCre) : [...actuales, codCre]);
-  const pagarSeleccionados = async () => {
+  const [pidiendoPago, setPidiendoPago] = useState(false);
+  const pagarSeleccionados = () => {
     if (!clienteSeleccionado || seleccionados.length === 0) return;
-    if (!window.confirm(`¿Confirmar el pago de ${money(totalSeleccionado)} en ${seleccionados.length} crédito(s)?`)) return;
     setError(''); setMensaje('');
-    try { const response = await api.post<PagoMultipleResponse>(`/creditos/cliente/${clienteSeleccionado.codCli}/pago-multiple`, { cod_cre: seleccionados }); setMensaje(response.data.message || `Pago registrado por ${money(response.data.totalAbonado)}.`); await cargar(); await seleccionarCliente(clienteSeleccionado); }
-    catch { setError('No se pudo registrar el pago. Los créditos pueden haber cambiado, intenta actualizar.'); }
+    setPidiendoPago(true);
+  };
+  // Pago con la forma elegida (efectivo o QR). Si falla, el modal muestra el error.
+  const registrarPagoSeleccionados = async (pago: Pago) => {
+    if (!clienteSeleccionado) return;
+    const response = await api.post<PagoMultipleResponse>(`/creditos/cliente/${clienteSeleccionado.codCli}/pago-multiple`, { cod_cre: seleccionados, pago });
+    setPidiendoPago(false);
+    setMensaje((response.data.message || `Pago registrado por ${money(response.data.totalAbonado)}.`) + (pago.metodo === 'QR' ? ' Pagado por QR.' : ''));
+    await cargar(); await seleccionarCliente(clienteSeleccionado);
   };
 
   const saldoActivo = activos.reduce((sum, credito) => sum + credito.saldo, 0);
@@ -83,6 +91,14 @@ export function Creditos() {
       <section className={css.panel}><div className={css.panelHeader}><h2 className={css.panelTitle}>Clientes habilitados</h2><p className={css.panelHint}>Selecciona un cliente para ver sus créditos.</p><input className={css.search} value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Buscar por nombre o código" aria-label="Buscar cliente" /></div><div className={css.clientList}>{clientesFiltrados.map((cliente) => <button key={cliente.codCli} className={`${css.client} ${clienteSeleccionado?.codCli === cliente.codCli ? css.selected : ''}`} onClick={() => void seleccionarCliente(cliente)}><span><span className={css.clientName}>{cliente.alerta && <i className={`${css.alerta} ${css[cliente.alerta]}`} title={alertaLabel[cliente.alerta]} />} {clientName(cliente)}</span><span className={css.clientMeta}>Código {cliente.codCli}</span></span><span className={css.clientAmount}>{money(cliente.usado)}<span className={css.clientAvailable}>Disponible {money(cliente.disponible)}</span></span></button>)}{!cargando && clientesFiltrados.length === 0 && <div className={css.empty}>No hay clientes que coincidan.</div>}</div></section>
       <section className={css.panel}>{!clienteSeleccionado ? <div className={css.empty}>Selecciona un cliente para consultar sus créditos activos.</div> : <div className={css.detail}><div className={css.detailHeader}><div><h2 className={css.detailName}>{clientName(clienteSeleccionado)}</h2><p className={css.detailMeta}>Límite {money(detalle?.cupo?.limite ?? clienteSeleccionado.creditoMaximo)} · Debe {money(detalle?.cupo?.deuda ?? clienteSeleccionado.usado)} · <strong>Disponible {money(detalle?.cupo?.disponible ?? clienteSeleccionado.disponible)}</strong></p></div><div className={css.total}><span className={css.totalLabel}>Total seleccionado</span><strong className={css.totalValue}>{money(totalSeleccionado)}</strong></div></div>{detalle?.creditos.length ? <><div className={css.tableWrap}><table className={css.table}><thead><tr><th aria-label="Seleccionar" /><th>Crédito</th><th>Vencimiento</th><th>Estado</th><th>Saldo</th><th aria-label="Boleta" /></tr></thead><tbody>{detalle.creditos.map((credito) => <tr key={credito.codCre}><td><input className={css.check} type="checkbox" checked={seleccionados.includes(credito.codCre)} onChange={() => alternarCredito(credito.codCre)} aria-label={`Seleccionar crédito ${credito.codCre}`} /></td><td>{credito.codCre}</td><td>{date(credito.fecFin)}</td><td><span className={css.status}><i className={`${css.alerta} ${css[credito.alerta]}`} />{alertaLabel[credito.alerta]}</span></td><td>{money(credito.saldo)}</td><td><button className={css.refresh} title="Reimprimir boleta" onClick={() => void imprimirBoletaCredito(credito.codCre).catch(() => setError('No se pudo imprimir la boleta.'))}><i className="ti ti-printer" aria-hidden="true" /> Boleta</button></td></tr>)}</tbody></table></div><div className={css.payBar}><span className={css.panelHint}>{seleccionados.length} seleccionado(s)</span><button className={css.payButton} onClick={() => void pagarSeleccionados()} disabled={!seleccionados.length}>Registrar pago</button></div></> : <div className={css.empty}>{detalle ? 'Este cliente no tiene créditos activos.' : 'Cargando créditos...'}</div>}</div>}</section>
     </div>
+    {pidiendoPago && (
+      <FormaPagoModal
+        titulo={`Pago de ${seleccionados.length} crédito(s)`}
+        total={totalSeleccionado}
+        onConfirmar={registrarPagoSeleccionados}
+        onClose={() => setPidiendoPago(false)}
+      />
+    )}
     {mostrarModal && (
       <NuevoCreditoModal
         clientesHabilitados={clientes}
