@@ -18,10 +18,18 @@ interface VentaResumen {
   tipoVenta: string;
   descuento: number;
   codUsu: string;
+  /** Nombre y apellido del vendedor. */
+  nomVendedor?: string | null;
+  /** Nombre de la cuenta QR si se cobró por QR; null si fue en efectivo. */
+  pagoQr?: string | null;
   nomCliente: string | null;
   apeCliente: string | null;
   razonSocial: string | null;
 }
+
+/** Amarillo de las ventas pagadas por QR (lista y leyenda). */
+const AMARILLO_QR = '#fff4c2';
+const AMARILLO_QR_HOVER = '#ffeb99';
 
 interface VentaItem {
   idFab: number;
@@ -42,6 +50,8 @@ interface VentaDetalle extends VentaResumen {
   numCiNit: string | null;
   totalOriginal?: number;
   items: VentaItem[];
+  /** Revisor que firmó la revisión física (null si aún no se revisó). */
+  revisadoPor?: string | null;
 }
 
 interface Meta {
@@ -181,6 +191,11 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
                 <PendienteBadge />
                 <span style={badgeStyle('gray')}>{detalle.tipoVenta === 'CO' ? 'Contado' : detalle.tipoVenta}</span>
                 {detalle.factura === 1 && <span style={badgeStyle('gray')}>Con factura</span>}
+                {detalle.pagoQr && (
+                  <span style={{ ...badgeStyle('gray'), background: AMARILLO_QR, color: '#6b5200', border: '1px solid #e8c95a' }}>
+                    <i className="ti ti-qrcode" aria-hidden="true" /> Pagado por QR
+                  </span>
+                )}
               </div>
 
               <div style={{ background: BRAND.gray50, borderRadius: 8, padding: '14px 16px', marginBottom: 16 }}>
@@ -191,7 +206,9 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
                       ['Cliente', nombreCliente(detalle)],
                       detalle.numCiNit ? ['CI / NIT', detalle.numCiNit] : null,
                       detalle.obs ? ['Observación', detalle.obs] : null,
-                      ['Vendedor', detalle.codUsu],
+                      ['Vendedor', detalle.nomVendedor || detalle.codUsu],
+                      ['Pago', detalle.pagoQr ? `QR · cuenta de ${detalle.pagoQr} (no cobrar en efectivo)` : 'Efectivo'],
+                      ['Revisión', detalle.revisadoPor ? `Revisado por ${detalle.revisadoPor}` : 'Pendiente de revisión'],
                     ] as ([string, string] | null)[]).filter((row): row is [string, string] => row !== null).map(([label, value]) => (
                       <tr key={label}>
                         <td style={{ ...S.td, color: BRAND.gray600, fontWeight: 600, width: 130, fontSize: 12 }}>{label}</td>
@@ -422,34 +439,47 @@ export function ConfirmarVenta() {
 
         {!loading && ventas.length > 0 && (
           <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 12, color: BRAND.gray600 }}>
+              <span aria-hidden="true" style={{ width: 14, height: 14, borderRadius: 3, background: AMARILLO_QR, border: '1px solid #e8c95a', flexShrink: 0 }} />
+              <span><strong style={{ color: '#6b5200' }}>Amarillo: pagado por QR.</strong> El cliente ya pagó a la cuenta QR indicada; no se cobra en efectivo.</span>
+            </div>
             <div style={{ overflowX: 'auto' }}>
               <table style={S.table}>
                 <thead>
                   <tr>
-                    {['Código venta', 'Cliente', 'Fecha y hora', 'Total', 'Estado', ''].map(h => (
+                    {['Código venta', 'Cliente', 'Vendedor', 'Fecha y hora', 'Total', 'Pago', 'Estado', ''].map(h => (
                       <th key={h} style={S.th}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {ventas.map((v, i) => (
+                  {ventas.map((v, i) => {
+                    const fondo = v.pagoQr ? AMARILLO_QR : i % 2 === 0 ? BRAND.white : BRAND.gray50;
+                    return (
                     <tr
                       key={v.codVenta}
                       onClick={() => setSelVenta(v.codVenta)}
-                      style={{ background: i % 2 === 0 ? BRAND.white : BRAND.gray50, cursor: 'pointer', transition: 'background 0.1s' }}
-                      onMouseEnter={e => (e.currentTarget.style.background = '#eef4ff')}
-                      onMouseLeave={e => (e.currentTarget.style.background = i % 2 === 0 ? BRAND.white : BRAND.gray50)}
+                      style={{ background: fondo, cursor: 'pointer', transition: 'background 0.1s' }}
+                      onMouseEnter={e => (e.currentTarget.style.background = v.pagoQr ? AMARILLO_QR_HOVER : '#eef4ff')}
+                      onMouseLeave={e => (e.currentTarget.style.background = fondo)}
                     >
                       <td style={{ ...S.td, fontFamily: 'monospace', fontSize: 12, color: BRAND.gray600 }}>{v.codVenta}</td>
                       <td style={{ ...S.td, maxWidth: 200 }}>
                         <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombreCliente(v)}</div>
                       </td>
+                      <td style={{ ...S.td, fontSize: 12 }}>{v.nomVendedor || v.codUsu}</td>
                       <td style={{ ...S.td, fontSize: 12, whiteSpace: 'nowrap' }}>{fmtDate(v.fecha)}</td>
                       <td style={{ ...S.td, textAlign: 'right' as const, fontWeight: 700 }}>{fmtMoney(Number(v.total))}</td>
+                      <td style={{ ...S.td, fontSize: 12 }}>
+                        {v.pagoQr
+                          ? <span style={{ fontWeight: 700, color: '#6b5200' }} title={`Cuenta QR: ${v.pagoQr}`}><i className="ti ti-qrcode" aria-hidden="true" /> QR · {v.pagoQr}</span>
+                          : <span style={{ color: BRAND.gray600 }}>Efectivo</span>}
+                      </td>
                       <td style={S.td}><PendienteBadge /></td>
                       <td style={{ ...S.td, textAlign: 'center' as const }}><i className="ti ti-chevron-right" style={{ color: BRAND.gray400, fontSize: 16 }} /></td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

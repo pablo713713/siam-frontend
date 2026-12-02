@@ -62,13 +62,13 @@ export function guardarAncho(ancho: AnchoTicket) {
   }
 }
 
-const esc = (t: unknown) =>
+export const esc = (t: unknown) =>
   String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-const bs = (n: number) =>
+export const bs = (n: number) =>
   new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
 
-const fecha = (v: string, conHora = false) => {
+export const fecha = (v: string, conHora = false) => {
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return v;
   return d.toLocaleString('es-BO', {
@@ -77,24 +77,12 @@ const fecha = (v: string, conHora = false) => {
   });
 };
 
-export function htmlBoleta(c: CreditoBoleta, ancho: AnchoTicket): string {
+/** Estilos comunes de los tickets térmicos (crédito y venta). */
+export function estilosTicket(ancho: AnchoTicket): string {
   // Área imprimible real: ~72 mm en rollos de 80 mm, ~48 mm en los de 58 mm
   const util = ancho === 80 ? 72 : 48;
   const fuente = ancho === 80 ? 11.5 : 9.5;
-  const cliente = c.razonSocial || `${c.nomCliente ?? ''} ${c.apeCliente ?? ''}`.trim() || `Cliente ${c.codCli}`;
-  const bruto = c.items.reduce((s, it) => s + Number(it.cantidadOriginal) * Number(it.precioCre), 0);
-  const desc = Number(c.descuento ?? 0);
-
-  const filas = c.items.map((it) => `
-    <div class="item">
-      <div class="desc">${esc(it.descPro)}</div>
-      <div class="cod">${esc(it.codFab)}</div>
-      <div class="fila"><span>${esc(it.cantidadOriginal)} x ${bs(it.precioCre)}</span><span>${bs(Number(it.cantidadOriginal) * Number(it.precioCre))}</span></div>
-    </div>`).join('');
-
-  return `<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><title>Crédito ${esc(c.codCre)}</title>
-<style>
+  return `<style>
   @page { size: ${ancho}mm auto; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #fff; color: #000; }
@@ -113,7 +101,24 @@ export function htmlBoleta(c: CreditoBoleta, ancho: AnchoTicket): string {
   .total { font-size: 1.2em; font-weight: 700; }
   .firma { margin-top: 12mm; border-top: 1px solid #000; text-align: center; padding-top: 1mm; }
   .pie { font-size: .8em; text-align: center; margin-top: 3mm; }
-</style></head>
+</style>`;
+}
+
+export function htmlBoleta(c: CreditoBoleta, ancho: AnchoTicket): string {
+  const cliente = c.razonSocial || `${c.nomCliente ?? ''} ${c.apeCliente ?? ''}`.trim() || `Cliente ${c.codCli}`;
+  const bruto = c.items.reduce((s, it) => s + Number(it.cantidadOriginal) * Number(it.precioCre), 0);
+  const desc = Number(c.descuento ?? 0);
+
+  const filas = c.items.map((it) => `
+    <div class="item">
+      <div class="desc">${esc(it.descPro)}</div>
+      <div class="cod">${esc(it.codFab)}</div>
+      <div class="fila"><span>${esc(it.cantidadOriginal)} x ${bs(it.precioCre)}</span><span>${bs(Number(it.cantidadOriginal) * Number(it.precioCre))}</span></div>
+    </div>`).join('');
+
+  return `<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Crédito ${esc(c.codCre)}</title>
+${estilosTicket(ancho)}</head>
 <body>
   <div class="c t">MAXIMPORT</div>
   <div class="c">SIAM · Área de créditos</div>
