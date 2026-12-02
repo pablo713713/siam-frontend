@@ -1,8 +1,10 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import api from '../api/axios';
 import css from './Creditos.module.css';
 import type { ClienteCredito, Producto } from '../types';
 import { anchoGuardado, guardarAncho, imprimirBoletaCredito, type AnchoTicket } from '../utils/boletaCredito';
+import { precioBaseBs, useDolarParalelo } from '../utils/precios';
+import { PrecioEnteroInput } from '../components/ui/PrecioEnteroInput';
 
 const COD_SUC_MOTORZONE = '00011';
 const PLAZO_DEFAULT = 4;
@@ -15,9 +17,14 @@ interface ItemCarritoCredito {
   codFab: string;
   descPro: string;
   cantidad: number;
+  /** Precio en Bs (entero). */
   precioUnitario: number;
-  precioOriginal: number;
+  /** Precio Mayor en Bs redondeado hacia arriba: base y mínimo. */
+  precioBase: number;
+  /** En Bs. */
   importe: number;
+  plisPro: number;
+  pmayPro: number;
   stockMotorZone: number;
   totalStock: number;
   stockPorAlmacen: StockAlmacen[];
@@ -34,7 +41,6 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
   const [buscarCli, setBuscarCli] = useState('');
   const [carrito, setCarrito] = useState<ItemCarritoCredito[]>([]);
   const [semanasPlazo, setSemanasPlazo] = useState(PLAZO_DEFAULT);
-  const [tipoCambio, setTipoCambio] = useState(1);
   const [queryProducto, setQueryProducto] = useState('');
   const [productoResults, setProductoResults] = useState<Producto[]>([]);
   const [loadingProducto, setLoadingProducto] = useState(false);
@@ -43,11 +49,23 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
   const [anchoBoleta, setAnchoBoleta] = useState<AnchoTicket>(anchoGuardado);
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    api.get('/ventas/dolar-paralelo/vigente', { params: { cod_emp: '001' } })
-      .then(({ data }) => setTipoCambio(Number(data.tipoCambio) || 1))
-      .catch(() => setTipoCambio(1));
-  }, []);
+  // Precio base (Mayor en Bs) según el dólar paralelo vigente. Si cambia el
+  // dólar, el precio que seguía la base se actualiza y nunca queda bajo el mínimo.
+  const recalcularBases = (tc: number) => {
+    setCarrito((prev) => {
+      let cambio = false;
+      const sig = prev.map((it) => {
+        const base = precioBaseBs(it, tc);
+        if (base === it.precioBase) return it;
+        cambio = true;
+        const sigueBase = it.precioUnitario === it.precioBase || it.precioUnitario < base;
+        const precio = sigueBase ? base : it.precioUnitario;
+        return { ...it, precioBase: base, precioUnitario: precio, importe: precio * it.cantidad };
+      });
+      return cambio ? sig : prev;
+    });
+  };
+  const { tipoCambio, error: errorTc } = useDolarParalelo(recalcularBases);
 
   const clientesFiltrados = clientesHabilitados.filter((c) => {
     const term = buscarCli.trim().toLowerCase();
@@ -76,7 +94,8 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
   };
 
   const agregarAlCarrito = async (p: Producto) => {
-    if (!p.idFab || !p.plisPro) return;
+    const base = precioBaseBs(p, tipoCambio);
+    if (!p.idFab || base <= 0) return;
     if (carrito.find((i) => i.idFab === p.idFab)) {
       flash('Este producto ya está en el carrito.', 'err');
       setQueryProducto(''); setProductoResults([]);
@@ -89,9 +108,11 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
         codFab: p.codFab ?? '',
         descPro: p.descPro,
         cantidad: 1,
-        precioUnitario: p.plisPro!,
-        precioOriginal: p.plisPro!,
-        importe: p.plisPro!,
+        precioUnitario: base,
+        precioBase: base,
+        importe: base,
+        plisPro: p.plisPro ?? 0,
+        pmayPro: p.pmayPro ?? 0,
         stockMotorZone: data.stockMotorZone,
         totalStock: data.totalStock,
         stockPorAlmacen: data.porAlmacen,
@@ -108,17 +129,18 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
     }));
   };
 
-  const cambiarPrecio = (idFab: number, nuevoPrecioBs: number) => {
-    if (nuevoPrecioBs < 0) return;
-    const nuevoPrecioUSD = tipoCambio > 0 ? nuevoPrecioBs / tipoCambio : 0;
+  // Precio en Bs, solo enteros
+  const cambiarPrecio = (idFab: number, nuevoPrecio: number) => {
+    const precio = Math.max(0, Math.floor(nuevoPrecio));
     setCarrito((prev) => prev.map((item) =>
-      item.idFab !== idFab ? item : { ...item, precioUnitario: nuevoPrecioUSD, importe: item.cantidad * nuevoPrecioUSD }
+      item.idFab !== idFab ? item : { ...item, precioUnitario: precio, importe: item.cantidad * precio }
     ));
   };
 
   const quitarDelCarrito = (idFab: number) => setCarrito((prev) => prev.filter((i) => i.idFab !== idFab));
 
-  const totalCarritoBs = carrito.reduce((sum, i) => sum + i.importe * tipoCambio, 0);
+  const totalCarritoBs = carrito.reduce((sum, i) => sum + i.importe, 0);
+  const bajoMinimo = carrito.filter((i) => i.precioUnitario < i.precioBase);
   // Margen del cliente: si el total supera lo disponible no se puede registrar
   const disponible = clienteSel ? Number(clienteSel.disponible) : 0;
   const excedeLimite = !!clienteSel && totalCarritoBs > disponible + 0.005;
@@ -126,6 +148,11 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
   const crearCredito = async () => {
     if (!clienteSel) { flash('Seleccioná un cliente habilitado para crédito.', 'err'); return; }
     if (!carrito.length) { flash('El carrito está vacío.', 'err'); return; }
+    if (!tipoCambio) { flash(errorTc || 'Cargando el dólar paralelo…', 'err'); return; }
+    if (bajoMinimo.length) {
+      flash(`El precio de "${bajoMinimo[0].descPro}" no puede ser menor al precio Mayor (Bs ${bajoMinimo[0].precioBase}).`, 'err');
+      return;
+    }
     if (excedeLimite) {
       flash(`El cliente alcanzó su límite de crédito: solo tiene Bs ${disponible.toFixed(2)} disponibles.`, 'err');
       return;
@@ -153,7 +180,7 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
           id_fab: i.idFab,
           cod_fab: i.codFab,
           cantidad: i.cantidad,
-          precio_cre: i.precioUnitario * tipoCambio,
+          precio_cre: i.precioUnitario,
         })),
       });
       flash(`Crédito ${data.cod_cre} registrado correctamente. Imprimiendo boleta…`);
@@ -252,9 +279,9 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
                   <div key={p.idFab} style={{ padding: '10px 12px', borderBottom: '1px solid #f5f5f5', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.descPro}</div>
-                      <div style={{ fontSize: 11, color: '#888' }}>{p.codFab} · ${p.plisPro?.toFixed(2) ?? '—'}</div>
+                      <div style={{ fontSize: 11, color: '#888' }}>{p.codFab} · Mayor {precioBaseBs(p, tipoCambio) ? `Bs ${precioBaseBs(p, tipoCambio)}` : '—'}</div>
                     </div>
-                    <button onClick={() => agregarAlCarrito(p)} disabled={!p.plisPro || !p.idFab}
+                    <button onClick={() => agregarAlCarrito(p)} disabled={!p.idFab || precioBaseBs(p, tipoCambio) <= 0}
                       style={{ background: '#d72626', color: '#fff', border: 'none', borderRadius: 5, padding: '6px 10px', fontSize: 12, cursor: 'pointer' }}>
                       Agregar
                     </button>
@@ -294,12 +321,15 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
                         />
                       </td>
                       <td style={{ textAlign: 'right' }}>
-                        <input type="number" min={0} step="0.01" value={(item.precioUnitario * tipoCambio).toFixed(2)}
-                          onChange={(e) => cambiarPrecio(item.idFab, Number(e.target.value))}
-                          style={{ width: 85, textAlign: 'right', border: '1px solid #ddd', borderRadius: 4, padding: '3px 6px', fontFamily: 'inherit' }}
+                        <PrecioEnteroInput
+                          valor={item.precioUnitario}
+                          minimo={item.precioBase}
+                          onChange={(n) => cambiarPrecio(item.idFab, n)}
+                          ariaLabel={`Precio de ${item.descPro}`}
+                          width={85}
                         />
                       </td>
-                      <td style={{ textAlign: 'right', fontWeight: 700 }}>Bs {(item.importe * tipoCambio).toFixed(2)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }}>Bs {item.importe}</td>
                       <td>
                         <button onClick={() => quitarDelCarrito(item.idFab)} style={{ background: 'none', border: 'none', color: '#d72626', cursor: 'pointer' }}>
                           <i className="ti ti-trash" />
@@ -309,6 +339,12 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {errorTc && (
+            <div style={{ padding: '10px 14px', borderRadius: 6, marginBottom: 14, fontSize: 12, fontWeight: 600, background: '#fff0f0', color: '#a51d1d' }}>
+              {errorTc}
             </div>
           )}
 
@@ -344,7 +380,7 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
                 </select>
               </label>
               <button onClick={onClose} disabled={loading} style={{ border: '1px solid #ddd', background: '#fff', borderRadius: 6, padding: '10px 16px', fontSize: 13, cursor: 'pointer' }}>Cancelar</button>
-              <button onClick={crearCredito} disabled={loading || !carrito.length || !clienteSel || excedeLimite} className={css.payButton}>
+              <button onClick={crearCredito} disabled={loading || !carrito.length || !clienteSel || excedeLimite || !tipoCambio || bajoMinimo.length > 0} className={css.payButton}>
                 {loading ? 'Registrando…' : 'Registrar crédito'}
               </button>
             </div>

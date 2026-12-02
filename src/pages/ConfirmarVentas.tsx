@@ -32,6 +32,8 @@ interface VentaItem {
   precioVenta: number;
   precLista: number;
   codPro: string;
+  /** Precio Mayor actual en Bs (entero hacia arriba): mínimo si se cambia el precio. */
+  precioMinimo?: number;
 }
 
 interface VentaDetalle extends VentaResumen {
@@ -89,10 +91,19 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
 
   useEffect(() => { cargar(); }, [cargar]);
 
+  // Solo enteros. Si el precio queda igual al de la preventa, se acepta tal cual
+  // (una preventa antigua puede tener decimales).
   const cambiarPrecio = (idFab: number, value: string) => {
-    if (value === '' || /^\d*(\.\d{0,2})?$/.test(value)) {
+    const original = detalle?.items.find(it => it.idFab === idFab);
+    if (value === '' || /^\d*$/.test(value) || (original && value === String(original.precioVenta))) {
       setPrecios(prev => ({ ...prev, [idFab]: value }));
     }
+  };
+
+  const precioInvalido = (it: VentaItem, precio: number) => {
+    if (precio === Number(it.precioVenta)) return false;
+    if (!Number.isInteger(precio)) return true;
+    return (it.precioMinimo ?? 0) > 0 && precio < (it.precioMinimo ?? 0);
   };
 
   const confirmar = async () => {
@@ -105,6 +116,14 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
 
     if (items.some(it => !Number.isFinite(it.precio_venta) || it.precio_venta < 0)) {
       setMsg('Todos los precios deben ser válidos y no pueden ser negativos.');
+      return;
+    }
+    // Un precio cambiado debe ser entero y no bajar del precio Mayor
+    const malo = items.find(it => precioInvalido(it, it.precio_venta));
+    if (malo) {
+      setMsg(Number.isInteger(malo.precio_venta)
+        ? `El precio de "${malo.descPro}" no puede ser menor al precio Mayor (Bs ${malo.precioMinimo}).`
+        : `El precio de "${malo.descPro}" debe ser un número entero.`);
       return;
     }
 
@@ -208,6 +227,7 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
                       {detalle.items.map((it, i) => {
                         const precio = Number(precios[it.idFab]);
                         const cambio = Number.isFinite(precio) ? precio - Number(it.precioVenta) : 0;
+                        const invalido = Number.isFinite(precio) && precioInvalido(it, precio);
                         return (
                           <tr key={`${it.idFab}-${i}`} style={{ background: i % 2 === 0 ? BRAND.white : BRAND.gray50 }}>
                             <td style={S.td}>
@@ -220,13 +240,20 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
                               <input
                                 value={precios[it.idFab] ?? ''}
                                 onChange={e => cambiarPrecio(it.idFab, e.target.value)}
-                                inputMode="decimal"
+                                inputMode="numeric"
                                 aria-label={`Nuevo precio de ${it.descPro}`}
+                                aria-invalid={invalido}
                                 style={{
-                                  width: 100, padding: '7px 8px', border: `1px solid ${BRAND.gray300 ?? BRAND.gray200}`,
+                                  width: 100, padding: '7px 8px', border: `1px solid ${invalido ? BRAND.red : (BRAND.gray300 ?? BRAND.gray200)}`,
+                                  background: invalido ? '#fff0f0' : undefined,
                                   borderRadius: 6, textAlign: 'right', fontFamily: 'inherit', fontSize: 13,
                                 }}
                               />
+                              {invalido && (
+                                <div style={{ fontSize: 10, color: BRAND.red, marginTop: 3, fontWeight: 600 }}>
+                                  {Number.isInteger(precio) ? `mín. Bs ${it.precioMinimo}` : 'solo enteros'}
+                                </div>
+                              )}
                               {cambio !== 0 && Number.isFinite(precio) && (
                                 <div style={{ fontSize: 10, color: cambio > 0 ? '#1a7a40' : BRAND.red, marginTop: 3 }}>
                                   {cambio > 0 ? '+' : ''}{fmtMoney(cambio)}
