@@ -7,6 +7,12 @@ import { EditarProductoModal } from '../components/productos/EditarProductoModal
 import css from './Busqueda.module.css';
 import { fmtBs, useDolarParalelo } from '../utils/precios';
 import { agregarAlCarrito, useCarritoBusqueda } from '../utils/carritoBusqueda';
+import { IconoCarritoCheck, IconoCarritoMas } from '../components/ui/Iconos';
+import type { ColumnaOrdenBusqueda } from '../types';
+
+type Orden = { col: ColumnaOrdenBusqueda; dir: 'asc' | 'desc' };
+/** Por defecto la búsqueda se ordena por código de fábrica. */
+const ORDEN_DEFECTO: Orden = { col: 'codFab', dir: 'asc' };
 
 interface BusquedaProps {
   quickSearch?: string;
@@ -41,6 +47,7 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
   const puedeVender = usuario?.roles?.some((r) => r === 'Vendedor' || r === 'Administrador') ?? false;
   const enCarrito = new Set(useCarritoBusqueda().map((i) => i.idFab));
   const [editando, setEditando] = useState(false);
+  const [orden, setOrden] = useState<Orden>(ORDEN_DEFECTO);
   const [aviso, setAviso] = useState('');
 
   const [productoSel, setProductoSel]         = useState<Producto | null>(null);
@@ -58,9 +65,9 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
     return () => { if (debounce.current) clearTimeout(debounce.current); };
   }, [q, codigo]);
 
-  const search = async (targetPage = 1) => {
+  const search = async (targetPage = 1, o: Orden = orden) => {
     setLoading(true); setSearched(true);
-    const params: AdvancedSearchParams = { page: targetPage, limit: LIMIT };
+    const params: AdvancedSearchParams = { page: targetPage, limit: LIMIT, orden: o.col, dir: o.dir };
     if (q.trim())      params.q      = q.trim();
     if (codigo.trim()) params.codigo = codigo.trim();
     try {
@@ -71,6 +78,40 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
     } catch {
       setResults([]); setTotal(0);
     } finally { setLoading(false); }
+  };
+
+  // Clic en la cabecera: ordena por esa columna (de nuevo clic: invierte el orden).
+  // Lo ordena la API, así el orden vale para todos los resultados y no solo esta página.
+  const ordenarPor = (col: ColumnaOrdenBusqueda) => {
+    const nuevo: Orden = { col, dir: orden.col === col && orden.dir === 'asc' ? 'desc' : 'asc' };
+    setOrden(nuevo);
+    if (q.trim() || codigo.trim()) void search(1, nuevo);
+  };
+
+  const cabeceraOrden = (col: ColumnaOrdenBusqueda, texto: string) => {
+    const activa = orden.col === col;
+    return (
+      <th
+        style={{ ...S.th, padding: 0 }}
+        aria-sort={activa ? (orden.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      >
+        <button
+          type="button"
+          onClick={() => ordenarPor(col)}
+          title={`Ordenar por ${texto.toLowerCase()}`}
+          style={{
+            all: 'unset', boxSizing: 'border-box', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
+            width: '100%', padding: (S.th.padding as string | undefined) ?? '10px 12px',
+            color: activa ? BRAND.black : 'inherit', fontWeight: activa ? 800 : 'inherit',
+          }}
+        >
+          {texto}
+          <span aria-hidden="true" style={{ fontSize: 10, color: activa ? BRAND.red : BRAND.gray400 }}>
+            {activa ? (orden.dir === 'asc' ? '▲' : '▼') : '↕'}
+          </span>
+        </button>
+      </th>
+    );
   };
 
   const clear = () => {
@@ -170,9 +211,9 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                 <table style={S.table}>
                   <thead>
                     <tr>
-                      <th style={S.th}>Cod. Fabrica</th>
-                      <th style={S.th}>Marca</th>
-                      <th style={S.th}>Descripcion</th>
+                      {cabeceraOrden('codFab', 'Cod. Fabrica')}
+                      {cabeceraOrden('marca', 'Marca')}
+                      {cabeceraOrden('descPro', 'Descripcion')}
                       <th style={{ ...S.th, textAlign: 'right' }}>P. Fact</th>
                       <th style={{ ...S.th, textAlign: 'right' }}>P. Detalle</th>
                       <th style={{ ...S.th, textAlign: 'right' }}>P. Mayor</th>
@@ -189,9 +230,10 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                         onClick={() => seleccionarProducto(p)}
                         className={`${css.tableRow} ${productoSel?.id === p.id ? css.tableRowSelected : ''}`}
                       >
-                        <td style={{ ...S.td, fontSize: 12 }}>{p.codFab ?? '—'}</td>
+                        {/* El código de fábrica es el dato principal: va resaltado */}
+                        <td style={{ ...S.td, fontWeight: 700, whiteSpace: 'nowrap' }}>{p.codFab ?? '—'}</td>
                         <td style={S.td}>{p.marca ?? '—'}</td>
-                        <td style={{ ...S.td, fontWeight: 600, maxWidth: 280 }}>{p.descPro}</td>
+                        <td style={{ ...S.td, fontSize: 12, maxWidth: 280 }}>{p.descPro}</td>
                         <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }}>{fmtBs(p.plisPro, tipoCambio)}</td>
                         <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }}>{fmtBs(p.pminPro, tipoCambio)}</td>
                         <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }}>{fmtBs(p.pmayPro, tipoCambio)}</td>
@@ -209,7 +251,7 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                               <button
                                 style={{
                                   ...btnStyle(agregado ? 'secondary' : 'primary', 'sm'),
-                                  width: 34, justifyContent: 'center', padding: '6px 0',
+                                  width: 36, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0,
                                   ...(agregado ? { color: '#1a7a40', background: '#eaf7ee' } : {}),
                                 }}
                                 disabled={agregado || sinPrecio}
@@ -217,7 +259,7 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                                 aria-label={agregado ? `${p.descPro} ya está en el carrito` : `Agregar ${p.descPro} al carrito`}
                                 onClick={(e) => { e.stopPropagation(); agregarAlCarrito(p); }}
                               >
-                                <i className={`ti ${agregado ? 'ti-shopping-cart-check' : 'ti-shopping-cart-plus'}`} aria-hidden="true" style={{ fontSize: 16 }} />
+                                {agregado ? <IconoCarritoCheck size={18} /> : <IconoCarritoMas size={18} />}
                               </button>
                             );
                           })()}

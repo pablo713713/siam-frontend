@@ -80,7 +80,12 @@ export interface AdvancedSearchParams {
   codigo?: string;
   page?: number;
   limit?: number;
+  /** Orden de los resultados (por defecto codFab ascendente). */
+  orden?: ColumnaOrdenBusqueda;
+  dir?: 'asc' | 'desc';
 }
+
+export type ColumnaOrdenBusqueda = 'codFab' | 'marca' | 'descPro';
 
 export interface StockSucursal {
   codSucursal: string;

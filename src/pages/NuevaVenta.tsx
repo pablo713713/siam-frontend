@@ -9,6 +9,7 @@ import { FormaPagoModal, type Pago } from '../components/ventas/FormaPagoModal';
 import { RevisionModal } from '../components/ventas/RevisionModal';
 import { imprimirBoletaVenta } from '../utils/boletaVenta';
 import { mensajeError } from '../utils/errores';
+import { IconoCarritoMas } from '../components/ui/Iconos';
 import { useNavigate } from 'react-router-dom';
 
 const COD_CLI_OCASIONAL = 1;
@@ -435,7 +436,7 @@ export function NuevaVenta() {
           <div>
             <div style={S.cardTitle}>Productos</div>
             <div style={{ fontSize: 13, color: BRAND.gray600 }}>
-              Agrega productos en <strong>Búsqueda avanzada</strong> con el ícono <i className="ti ti-shopping-cart-plus" aria-hidden="true" /> y
+              Agrega productos en <strong>Búsqueda avanzada</strong> con el ícono <span style={{ display: 'inline-block', verticalAlign: 'middle' }}><IconoCarritoMas size={16} /></span> y
               luego presiona <strong>Realizar venta</strong> en el carrito de arriba.
             </div>
           </div>

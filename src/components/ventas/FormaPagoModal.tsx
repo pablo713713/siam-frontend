@@ -76,7 +76,7 @@ export function FormaPagoModal({ titulo, total, onConfirmar, onClose }: Props) {
   };
 
   return (
-    <Modal titulo={titulo} icono="ti-cash-register" ancho={460} onClose={enviando ? undefined : onClose}>
+    <Modal titulo={titulo} icono="ti-cash" ancho={460} onClose={enviando ? undefined : onClose}>
       <form onSubmit={(e) => void confirmar(e)} autoComplete="off">
         <div style={{ textAlign: 'center', marginBottom: 14 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: BRAND.gray600, textTransform: 'uppercase', letterSpacing: 0.5 }}>Total a cobrar</div>
