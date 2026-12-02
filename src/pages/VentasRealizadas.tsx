@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import api from '../api/axios';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
+import { TableWrap } from '../components/ui/TableWrap';
+import { Pagination } from '../components/ui/Pagination';
 
 export interface VentaResumen {
   codVenta: string;
@@ -180,7 +182,12 @@ export function Calendario({ desde, hasta, onChange, onClose }: CalendarioProps)
         position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 300,
         background: BRAND.white, border: `1px solid ${BRAND.gray200}`,
         borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,0.15)',
-        display: 'flex', minWidth: 520,
+        display: 'flex',
+        // En móvil el panel no debe ser más ancho que la pantalla (el contenido
+        // fijo mide ~440px): se limita el ancho y el panel hace scroll interno
+        // en vez de desbordar la página. En escritorio/tablet mantiene 520px.
+        width: 'min(520px, calc(100vw - 80px))',
+        overflowX: 'auto',
       }}
     >
       {/* Presets */}
@@ -593,7 +600,7 @@ export function VentasRealizadas() {
         )}
 
         {(desde || hasta) && (
-          <button style={btnStyle('secondary')} onClick={limpiar}>
+          <button className={UI_CLS.btnTouch} style={btnStyle('secondary')} onClick={limpiar}>
             <i className="ti ti-x" /> Limpiar
           </button>
         )}
@@ -639,7 +646,7 @@ export function VentasRealizadas() {
 
         {!loading && ventas.length > 0 && (
           <>
-            <div style={{ overflowX: 'auto' }}>
+            <TableWrap etiqueta="Ventas realizadas">
               <table style={S.table}>
                 <thead>
                   <tr>
@@ -678,20 +685,16 @@ export function VentasRealizadas() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
 
-            {meta && meta.totalPages > 1 && (
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 20 }}>
-                <button style={btnStyle()} disabled={page <= 1} onClick={() => cargar(page - 1)}>
-                  <i className="ti ti-chevron-left" /> Anterior
-                </button>
-                <span style={{ fontSize: 13, color: BRAND.gray600 }}>
-                  Página {meta.page} de {meta.totalPages} — {meta.total} ventas
-                </span>
-                <button style={btnStyle()} disabled={page >= meta.totalPages} onClick={() => cargar(page + 1)}>
-                  Siguiente <i className="ti ti-chevron-right" />
-                </button>
-              </div>
+            {meta && (
+              <Pagination
+                page={page}
+                totalPages={meta.totalPages}
+                total={meta.total}
+                onPage={(p) => void cargar(p)}
+                etiqueta="ventas"
+              />
             )}
           </>
         )}

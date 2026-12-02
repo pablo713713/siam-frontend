@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import api from '../api/axios';
-import { BRAND, S, btnStyle } from '../components/ui/tokens';
+import { BRAND, S, btnStyle, UI_CLS } from '../components/ui/tokens';
+import { TableWrap } from '../components/ui/TableWrap';
 import type { ClienteVenta, Producto } from '../types';
 
 const COD_CLI_OCASIONAL = 1;
@@ -274,8 +275,8 @@ export function NuevaVenta() {
         <div style={S.cardTitle}>Cliente</div>
         {!clienteSel ? (
           <>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', marginBottom: 10 }}>
-              <div style={{ flex: 1 }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', marginBottom: 10, flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                 <label style={S.label}>Buscar por nombre, apellido o razón social</label>
                 <input
                   style={S.input}
@@ -284,7 +285,7 @@ export function NuevaVenta() {
                   placeholder="Ej: Juan, Pérez, Ferretería..."
                 />
               </div>
-              <button style={btnStyle()} onClick={seleccionarOcasional}>
+              <button className={UI_CLS.btnTouch} style={btnStyle()} onClick={seleccionarOcasional}>
                 <i className="ti ti-user-off" /> Ocasional
               </button>
             </div>
@@ -308,19 +309,19 @@ export function NuevaVenta() {
             )}
           </>
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#ffeaea', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#ffeaea', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <i className="ti ti-user" style={{ color: BRAND.red, fontSize: 18 }} />
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 14 }}>
                   {clienteSel.codCli === COD_CLI_OCASIONAL ? 'Cliente Ocasional' : `${clienteSel.nomCli} ${clienteSel.apeCli}`}
                 </div>
-                <div style={{ fontSize: 12, color: BRAND.gray600 }}>{clienteSel.razonSocial} · NIT: {clienteSel.numCiNit}</div>
+                <div style={{ fontSize: 12, color: BRAND.gray600, overflowWrap: 'anywhere' }}>{clienteSel.razonSocial} · NIT: {clienteSel.numCiNit}</div>
               </div>
             </div>
-            <button style={btnStyle()} onClick={() => setClienteSel(null)}>
+            <button className={UI_CLS.btnTouch} style={btnStyle()} onClick={() => setClienteSel(null)}>
               <i className="ti ti-x" /> Cambiar
             </button>
           </div>
@@ -358,7 +359,7 @@ export function NuevaVenta() {
       {carrito.length > 0 && (
         <div style={S.card}>
           <div style={S.cardTitle}>Carrito — Motor Zone</div>
-          <div style={{ overflowX: 'auto' }}>
+          <TableWrap etiqueta="Carrito de venta">
             <table style={S.table}>
               <thead>
                 <tr>
@@ -398,7 +399,7 @@ export function NuevaVenta() {
                         {/* Cantidad editable */}
                         <td style={{ ...S.td, textAlign: 'center' }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                            <button onClick={() => cambiarCantidad(item.idFab, item.cantidad - 1)}
+                            <button className={UI_CLS.btnTouch} onClick={() => cambiarCantidad(item.idFab, item.cantidad - 1)}
                               style={{ width: 22, height: 22, borderRadius: 4, border: `1px solid ${BRAND.gray200}`, background: BRAND.white, cursor: 'pointer', fontSize: 13 }}>−</button>
                             <input
                               type="number"
@@ -407,7 +408,7 @@ export function NuevaVenta() {
                               onChange={(e) => cambiarCantidad(item.idFab, Math.max(1, Number(e.target.value)))}
                               style={{ width: 48, textAlign: 'center', fontWeight: 700, fontSize: 14, color: getColorCantidad(item), border: `1px solid ${BRAND.gray200}`, borderRadius: 4, padding: '2px 4px', fontFamily: 'inherit' }}
                             />
-                            <button onClick={() => cambiarCantidad(item.idFab, item.cantidad + 1)}
+                            <button className={UI_CLS.btnTouch} onClick={() => cambiarCantidad(item.idFab, item.cantidad + 1)}
                               style={{ width: 22, height: 22, borderRadius: 4, border: `1px solid ${BRAND.gray200}`, background: BRAND.white, cursor: 'pointer', fontSize: 13 }}>+</button>
                           </div>
                         </td>
@@ -443,6 +444,7 @@ export function NuevaVenta() {
                               "botón de peligro" sin función clara) */}
                           <button
                             type="button"
+                            className={UI_CLS.btnTouch}
                             onClick={() => quitarDelCarrito(item.idFab)}
                             title="Eliminar producto del carrito"
                             aria-label={`Eliminar ${item.descPro} del carrito`}
@@ -502,10 +504,10 @@ export function NuevaVenta() {
                 })}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
 
           {/* Total + desc% global */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 24, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${BRAND.gray200}` }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 24, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${BRAND.gray200}`, flexWrap: 'wrap', rowGap: 12 }}>
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: 11, color: BRAND.gray600, fontWeight: 600, textTransform: 'uppercase' }}>Desc%</div>
               <div style={{ fontSize: 18, fontWeight: 700, color: descColor }}>
@@ -526,11 +528,11 @@ export function NuevaVenta() {
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-        <button style={btnStyle()} onClick={cancelarVenta} disabled={loading}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+        <button className={UI_CLS.btnTouch} style={btnStyle()} onClick={cancelarVenta} disabled={loading}>
           <i className="ti ti-x" /> Cancelar
         </button>
-        <button style={btnStyle('primary')} onClick={confirmarVenta} disabled={loading || !carrito.length || !clienteSel}>
+        <button className={UI_CLS.btnTouch} style={btnStyle('primary')} onClick={confirmarVenta} disabled={loading || !carrito.length || !clienteSel}>
           <i className="ti ti-check" />
           {loading ? 'Registrando…' : `Confirmar venta · Bs ${(totalCarrito* tipoCambio).toFixed(2)}`}
         </button>
