@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import { DocumentoKardexModal, type TipoDocumentoKardex } from '../components/kardex/DocumentoKardexModal';
 import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
@@ -42,6 +42,9 @@ export function KardexProducto() {
   // Documento abierto en la ventana de detalle (clic en un movimiento)
   const [docAbierto, setDocAbierto] = useState<{ tipo: TipoDocumentoKardex; codigo: string } | null>(null);
   const { id } = useParams<{ id: string }>();
+  // Código de fábrica (ID_FAB) del kardex: /productos/:id/kardex?idFab=123
+  const [searchParams] = useSearchParams();
+  const idFab = searchParams.get('idFab');
   const navigate = useNavigate();
 
   const [info, setInfo]               = useState<InfoProducto | null>(null);
@@ -61,6 +64,7 @@ export function KardexProducto() {
     setLoading(true);
     try {
       const params: Record<string, string> = { codSuc: suc };
+      if (idFab) params.idFab = idFab;
       if (fecha) params.fechaDesde = fecha;
 
       const { data } = await api.get(`/productos/${id}/kardex-almacen`, { params });
