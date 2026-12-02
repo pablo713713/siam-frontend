@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import api from '../../api/axios';
-import { BRAND, S, btnStyle } from '../ui/tokens';
+import { BRAND, S, btnStyle, UI_CLS } from '../ui/tokens';
+import { TableWrap } from '../ui/TableWrap';
 import type { Producto } from '../../types';
 
 /** Producto que el cliente se lleva en un cambio (precio unitario en Bs). */
@@ -90,7 +91,7 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
 
   if (!abierto && items.length === 0) {
     return (
-      <button type="button" style={{ ...btnStyle('secondary'), marginBottom: 16 }} onClick={() => setAbierto(true)} disabled={disabled}>
+      <button type="button" className={UI_CLS.btnTouch} style={{ ...btnStyle('secondary'), marginBottom: 16 }} onClick={() => setAbierto(true)} disabled={disabled}>
         <i className="ti ti-arrows-exchange" /> Agregar producto que se lleva (cambio)
       </button>
     );
@@ -98,12 +99,12 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
 
   return (
     <div style={{ border: `1px dashed ${BRAND.gray200}`, borderRadius: 8, padding: 14, marginBottom: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ fontWeight: 700, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
           <i className="ti ti-arrows-exchange" style={{ color: BRAND.red }} /> Cambio de producto: lo que se lleva
         </div>
         {items.length === 0 && (
-          <button type="button" style={btnStyle('ghost')} onClick={() => setAbierto(false)} disabled={disabled}>Cerrar</button>
+          <button type="button" className={UI_CLS.btnTouch} style={btnStyle('ghost')} onClick={() => setAbierto(false)} disabled={disabled}>Cerrar</button>
         )}
       </div>
       <p style={{ fontSize: 12, color: BRAND.gray600, margin: '0 0 10px' }}>
@@ -137,7 +138,7 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
       {aviso && <div style={{ ...S.errorBanner, marginBottom: 10 }} role="alert">{aviso}</div>}
 
       {items.length > 0 && (
-        <div style={{ overflowX: 'auto' }}>
+        <TableWrap etiqueta="Productos que se lleva">
           <table style={S.table}>
             <thead>
               <tr>
@@ -173,7 +174,7 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
                   <td style={{ ...S.td, textAlign: 'right', fontWeight: 700 }}>{fmtMoney(it.cantidad * it.precio)}</td>
                   <td style={S.td}>
                     <button
-                      type="button" style={btnStyle('ghost')} disabled={disabled}
+                      type="button" className={UI_CLS.btnTouch} style={btnStyle('ghost')} disabled={disabled}
                       onClick={() => onChange(items.filter((x) => x.idFab !== it.idFab))}
                       aria-label={`Quitar ${it.descPro}`}
                     >
@@ -184,7 +185,7 @@ export function CambioProducto({ items, onChange, disabled }: Props) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       )}
     </div>
   );

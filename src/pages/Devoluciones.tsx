@@ -3,6 +3,7 @@ import api from '../api/axios';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import type { VendedorFirma } from '../types';
 import { CambioProducto, type ItemLleva } from '../components/devoluciones/CambioProducto';
+import { TableWrap } from '../components/ui/TableWrap';
 
 type TipoDocumento = 'VENTA' | 'CREDITO';
 
@@ -445,7 +446,7 @@ export function Devoluciones() {
               <div style={{ fontSize: 18, fontWeight: 800, color: BRAND.black, marginBottom: 6 }}>Devolución realizada</div>
               <div style={{ fontSize: 14, color: BRAND.gray600, lineHeight: 1.6 }}>{exitoMsg}</div>
             </div>
-            <button style={{ ...btnStyle('primary'), width: '100%', justifyContent: 'center' }} onClick={() => setShowExito(false)}>
+            <button className={UI_CLS.btnTouch} style={{ ...btnStyle('primary'), width: '100%', justifyContent: 'center' }} onClick={() => setShowExito(false)}>
               Aceptar
             </button>
           </div>
@@ -473,7 +474,7 @@ export function Devoluciones() {
           </span>
         )}
         {doc && (
-          <button style={btnStyle('secondary')} onClick={limpiar}>
+          <button className={UI_CLS.btnTouch} style={btnStyle('secondary')} onClick={limpiar}>
             <i className="ti ti-x" /> Limpiar
           </button>
         )}
@@ -542,7 +543,7 @@ export function Devoluciones() {
                 <i className="ti ti-history" style={{ color: BRAND.red, fontSize: 15 }} />
                 Devoluciones registradas ({doc.devoluciones.length})
               </div>
-              <div style={{ overflowX: 'auto' }}>
+              <TableWrap etiqueta="Devoluciones registradas">
                 <table style={S.table}>
                   <thead>
                     <tr>
@@ -573,7 +574,7 @@ export function Devoluciones() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableWrap>
             </div>
           )}
 
@@ -599,7 +600,7 @@ export function Devoluciones() {
                   Ingresa la cantidad a devolver de cada producto. Deja en 0 los que no se devuelven.
                 </div>
 
-                <div style={{ overflowX: 'auto' }}>
+                <TableWrap etiqueta="Productos a devolver">
                   <table style={S.table}>
                     <thead>
                       <tr>
@@ -625,6 +626,7 @@ export function Devoluciones() {
                             <td style={{ ...S.td, textAlign: 'center' as const }}>
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                                 <button
+                                  className={UI_CLS.btnTouch}
                                   onClick={() => setCantidad(it.idFab, it.cantidadDevolver - 1)}
                                   disabled={it.cantidadDevolver <= 0}
                                   style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${BRAND.gray200}`, background: BRAND.white, cursor: 'pointer', fontWeight: 700, fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', color: it.cantidadDevolver <= 0 ? BRAND.gray400 : BRAND.black }}
@@ -640,6 +642,7 @@ export function Devoluciones() {
                                   style={{ width: 52, textAlign: 'center' as const, padding: '5px 4px', border: `1px solid ${activo ? '#1a7a40' : BRAND.gray200}`, borderRadius: 6, fontSize: 13, fontWeight: 700, color: activo ? '#1a7a40' : BRAND.black, background: BRAND.white, outline: 'none', fontFamily: 'inherit' }}
                                 />
                                 <button
+                                  className={UI_CLS.btnTouch}
                                   onClick={() => setCantidad(it.idFab, it.cantidadDevolver + 1)}
                                   disabled={it.cantidadDevolver >= it.cantidadDisponible}
                                   style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${BRAND.gray200}`, background: BRAND.white, cursor: 'pointer', fontWeight: 700, fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', color: it.cantidadDevolver >= it.cantidadDisponible ? BRAND.gray400 : BRAND.black }}
@@ -656,7 +659,7 @@ export function Devoluciones() {
                       })}
                     </tbody>
                   </table>
-                </div>
+                </TableWrap>
               </div>
 
               <div style={S.card}>
@@ -693,8 +696,8 @@ export function Devoluciones() {
                   />
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <button style={btnStyle('primary')} onClick={abrirConfirm} disabled={procesando || itemsSeleccionados.length === 0 || llevaInvalido}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <button className={UI_CLS.btnTouch} style={btnStyle('primary')} onClick={abrirConfirm} disabled={procesando || itemsSeleccionados.length === 0 || llevaInvalido}>
                     <i className={`ti ${procesando ? 'ti-loader-2' : lleva.length ? 'ti-arrows-exchange' : 'ti-arrow-back-up'}`} />
                     {procesando ? 'Procesando…' : lleva.length ? 'Registrar cambio' : 'Registrar devolución'}
                   </button>
