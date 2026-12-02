@@ -17,12 +17,22 @@ const ANCHO_ESCRITORIO = '(min-width: 1200px)';
 export function MainLayout({ children }: MainLayoutProps) {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const hamburguesaRef = useRef<HTMLButtonElement | null>(null);
+  const logoRef = useRef<HTMLButtonElement | null>(null);
+
+  // El foco vuelve al disparador VISIBLE: en el rail de tablet el botón del
+  // Topbar está oculto, así que el disparador es el ícono de la empresa.
+  const devolverFoco = useCallback(() => {
+    const hamburguesa = hamburguesaRef.current;
+    const visible = hamburguesa && hamburguesa.getClientRects().length > 0;
+    if (visible) hamburguesa.focus();
+    else logoRef.current?.focus();
+  }, []);
 
   // Cerrar el drawer devuelve el foco al botón que lo abrió (el foco nunca "se pierde")
   const cerrarMenu = useCallback(() => {
     setMenuAbierto(false);
-    hamburguesaRef.current?.focus();
-  }, []);
+    devolverFoco();
+  }, [devolverFoco]);
 
   const alternarMenu = useCallback(() => setMenuAbierto((abierto) => !abierto), []);
 
@@ -48,7 +58,12 @@ export function MainLayout({ children }: MainLayoutProps) {
 
   return (
     <div className={css.shell}>
-      <Sidebar abierto={menuAbierto} onCerrar={cerrarMenu} />
+      <Sidebar
+        abierto={menuAbierto}
+        onCerrar={cerrarMenu}
+        onAlternar={alternarMenu}
+        logoRef={logoRef}
+      />
       {menuAbierto && (
         <button
           type="button"

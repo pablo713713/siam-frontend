@@ -13,6 +13,30 @@
   border-bottom: 1px solid #2A2A2A;
 }
 
+/* El ícono de la empresa es <button> solo en el rail de tablet (ahí es el
+   disparador del drawer). Reset para que parezca exactamente el .logoArea. */
+.logoBtn {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  box-sizing: border-box;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.logoBtn:hover {
+  background: #1a1a1a;
+}
+
+.logoBtn:focus-visible {
+  outline: 2px solid #D72626;
+  outline-offset: -4px;
+}
+
 .logoInner {
   display: flex;
   align-items: center;
@@ -245,6 +269,25 @@
 
   .userInfo {
     display: none;
+  }
+
+  /* Rail cerrado: la navegación es solo un lado negro. Además de `inert`
+     (JS), el CSS garantiza que ni siquiera haya feedback hover. */
+  .sidebar[data-abierto='false'] .nav {
+    pointer-events: none;
+  }
+
+  /* Rail cerrado: sin ítem "activo", sin resaltado y sin la línea roja del
+     borde izquierdo: nada debe delatar que ahí hay un menú seleccionable. */
+  .sidebar[data-abierto='false'] .navItem,
+  .sidebar[data-abierto='false'] .navItemActive,
+  .sidebar[data-abierto='false'] .navItem:hover,
+  .sidebar[data-abierto='false'] .navItem:focus-visible {
+    color: #888888;
+    background: transparent;
+    border-left-color: transparent;
+    outline: none;
+    font-weight: 400;
   }
 
   /* Abierto: el rail se despliega como panel etiquetado SOBRE el contenido */

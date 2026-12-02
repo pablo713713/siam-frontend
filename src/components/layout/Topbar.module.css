@@ -202,6 +202,15 @@
   }
 }
 
+/* Tablet grande (1024–1199): el único disparador del drawer es el ícono de
+   la empresa del rail. Este botón se oculta para que no convivan dos
+   "hamburguesas" seguidas (se confunden sobre todo en iPad Pro 13). */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .menuBtn {
+    display: none;
+  }
+}
+
 /* Tablet vertical / móvil: el padding del topbar acompaña al del contenido */
 @media (max-width: 1023px) {
   .topbar {
