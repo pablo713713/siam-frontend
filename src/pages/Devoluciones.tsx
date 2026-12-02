@@ -461,7 +461,7 @@ export function Devoluciones() {
         <div style={{ flex: 1, minWidth: 220 }}>
           <label style={S.label}>Código de Venta o Crédito</label>
           <input
-            style={{ ...S.input, fontFamily: 'monospace', letterSpacing: 0.5 }}
+            style={S.input}
             placeholder="Ej: 00000012026012 (venta) o 1010120260001 (crédito)"
             value={codInput}
             onChange={e => { setCodInput(e.target.value); buscarDocumento(e.target.value); }}
