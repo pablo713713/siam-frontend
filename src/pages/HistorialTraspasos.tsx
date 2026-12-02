@@ -41,6 +41,7 @@ const COLOR_TIPO: Record<TipoTraspaso, 'amber' | 'blue' | 'gray'> = {
   INGRESO_TIENDA: 'blue',
   ENTRE_ALMACENES: 'gray',
   DEVOLUCION: 'gray',
+  EXTERNO: 'blue',
 };
 
 const COLOR_ESTADO: Record<EstadoTraspaso, 'amber' | 'green' | 'gray' | 'blue'> = {

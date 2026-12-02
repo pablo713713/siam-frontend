@@ -15,7 +15,10 @@ import type {
   TraspasoAlmacenRequest,
 } from '../types';
 
-type TipoMovimiento = 'INGRESO' | 'TRASPASO';
+// INGRESO = Importaciones (antes "Actualizar mercadería"), en su propio apartado.
+// INTERNO / EXTERNO = las dos modalidades de traspaso entre almacenes.
+type TipoMovimiento = 'INGRESO' | 'INTERNO' | 'EXTERNO';
+type ModoPantalla = 'MOVIMIENTOS' | 'IMPORTACIONES';
 
 interface ProductoMovimiento {
   producto: Producto;
@@ -73,11 +76,22 @@ const ETIQUETA_TIPO: Record<TipoTraspaso, { texto: string; ayuda: string; color:
     ayuda: 'Firmas tú con tu contraseña.',
     color: 'gray',
   },
+  EXTERNO: {
+    texto: 'Traspaso externo',
+    ayuda: 'Llegó de otra ubicación con su hoja firmada. Firmas solo tú, que recibes la mercadería.',
+    color: 'blue',
+  },
 };
 
-export function MovimientosAlmacen() {
+/** Importaciones: mismo formulario, solo el ingreso de mercadería. */
+export function Importaciones() {
+  return <MovimientosAlmacen modo="IMPORTACIONES" />;
+}
+
+export function MovimientosAlmacen({ modo = 'MOVIMIENTOS' }: { modo?: ModoPantalla }) {
   const { usuario } = useAuth();
-  const [tipo, setTipo] = useState<TipoMovimiento>('INGRESO');
+  const [tipo, setTipo] = useState<TipoMovimiento>(modo === 'IMPORTACIONES' ? 'INGRESO' : 'INTERNO');
+  const esTraspaso = tipo !== 'INGRESO';
   const [almacenes, setAlmacenes] = useState<Almacen[]>([]);
   const [loadingAlmacenes, setLoadingAlmacenes] = useState(true);
   const [almacenesError, setAlmacenesError] = useState('');
@@ -111,13 +125,17 @@ export function MovimientosAlmacen() {
       try {
         const { data } = await api.get<Almacen[]>('/productos/almacenes-disponibles');
         setAlmacenes(data);
-        setAlmacenDestino(data[0]?.codSuc ?? '');
+        if (modo === 'IMPORTACIONES') {
+          setAlmacenDestino(data[0]?.codSuc ?? '');
+          return;
+        }
         // Si falla el contexto, el ingreso de mercadería sigue funcionando
         const { data: ctx } = await api.get<ContextoTraspaso>('/productos/traspaso/contexto');
         setContexto(ctx);
-        // Traspaso: el origen solo puede ser un almacén asignado al encargado
-        const origen = ctx.origenes[0]?.codSuc ?? '';
-        setAlmacenOrigen(origen);
+        // Interno: origen = uno de mis almacenes; destino por defecto MOTOR ZONE
+        const sel = valoresIniciales('INTERNO', ctx);
+        setAlmacenOrigen(sel.origen);
+        setAlmacenDestino(sel.destino);
       } catch (requestError) {
         setAlmacenesError(getErrorMessage(requestError));
       } finally {
@@ -125,34 +143,72 @@ export function MovimientosAlmacen() {
       }
     };
     void cargarAlmacenes();
+    // Solo al montar: el modo de la pantalla no cambia
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Destinos posibles para el traspaso: todos menos el origen
-  const destinosTraspaso = (contexto?.destinos ?? []).filter((d) => d.codSuc !== almacenOrigen);
-  const destinoEsPrincipal = almacenDestino === contexto?.almacenPrincipal && almacenOrigen !== contexto?.almacenPrincipal;
-  const tipoTraspaso = calcularTipoTraspaso(contexto, almacenOrigen, almacenDestino, reposicion && destinoEsPrincipal);
-  const puedeTraspasar = Boolean(contexto?.puedeTraspasar && contexto.origenes.length > 0);
+  // Listas de cada modalidad: solo almacenes con esa modalidad marcada por el Administrador.
+  //  - Interno: origen = mis almacenes; destino = cualquiera con interno.
+  //  - Externo: destino = mis almacenes (recibo yo); origen = cualquiera con externo.
+  const listas = (t: TipoMovimiento, ctx: ContextoTraspaso | null) =>
+    t === 'EXTERNO'
+      ? { origenes: ctx?.externo?.origenes ?? [], destinos: ctx?.externo?.destinos ?? [] }
+      : { origenes: ctx?.interno?.origenes ?? ctx?.origenes ?? [], destinos: ctx?.interno?.destinos ?? ctx?.destinos ?? [] };
+  const lista = listas(tipo, contexto);
+  const origenesTraspaso = tipo === 'EXTERNO'
+    ? lista.origenes.filter((o) => o.codSuc !== almacenDestino)
+    : lista.origenes;
+  const destinosTraspaso = tipo === 'EXTERNO'
+    ? lista.destinos
+    : lista.destinos.filter((d) => d.codSuc !== almacenOrigen);
 
-  // Cada modo tiene su propia lista de destinos: se reinicia el destino al cambiar
+  // Interno: destino por defecto MOTOR ZONE (casi todo va ahí).
+  // Externo: destino = mi primer almacén; origen = el primero distinto.
+  function valoresIniciales(t: TipoMovimiento, ctx: ContextoTraspaso | null) {
+    const l = listas(t, ctx);
+    if (t === 'EXTERNO') {
+      const destino = l.destinos[0]?.codSuc ?? '';
+      return { destino, origen: l.origenes.find((o) => o.codSuc !== destino)?.codSuc ?? '' };
+    }
+    const origen = l.origenes[0]?.codSuc ?? '';
+    const principal = ctx?.almacenPrincipal ?? '';
+    const destino = principal && principal !== origen && l.destinos.some((d) => d.codSuc === principal)
+      ? principal
+      : l.destinos.find((d) => d.codSuc !== origen)?.codSuc ?? '';
+    return { origen, destino };
+  }
+
+  const destinoEsPrincipal = tipo === 'INTERNO'
+    && almacenDestino === contexto?.almacenPrincipal && almacenOrigen !== contexto?.almacenPrincipal;
+  const tipoTraspaso: TipoTraspaso = tipo === 'EXTERNO'
+    ? 'EXTERNO'
+    : calcularTipoTraspaso(contexto, almacenOrigen, almacenDestino, reposicion && destinoEsPrincipal);
+  const puedeTraspasar = Boolean(
+    contexto?.puedeTraspasar && (tipo === 'EXTERNO' ? lista.destinos.length > 0 : lista.origenes.length > 0),
+  );
+
   const cambiarTipo = (valor: TipoMovimiento) => {
     setTipo(valor);
     setError('');
     setExito('');
-    if (valor === 'INGRESO') {
-      setAlmacenDestino(almacenes[0]?.codSuc ?? '');
-    } else if (contexto) {
-      setAlmacenDestino(
-        almacenOrigen !== contexto.almacenPrincipal
-          ? contexto.almacenPrincipal
-          : contexto.destinos.find((d) => d.codSuc !== almacenOrigen)?.codSuc ?? '',
-      );
-    }
+    setResultados([]);
+    setBusquedaHecha(false);
+    const sel = valoresIniciales(valor, contexto);
+    setAlmacenOrigen(sel.origen);
+    setAlmacenDestino(sel.destino);
   };
 
   const cambiarOrigen = (origen: string) => {
     setAlmacenOrigen(origen);
-    if (almacenDestino === origen) {
-      setAlmacenDestino((contexto?.destinos ?? []).find((d) => d.codSuc !== origen)?.codSuc ?? '');
+    if (tipo === 'INTERNO' && almacenDestino === origen) {
+      setAlmacenDestino(lista.destinos.find((d) => d.codSuc !== origen)?.codSuc ?? '');
+    }
+  };
+
+  const cambiarDestino = (destino: string) => {
+    setAlmacenDestino(destino);
+    if (tipo === 'EXTERNO' && almacenOrigen === destino) {
+      setAlmacenOrigen(lista.origenes.find((o) => o.codSuc !== destino)?.codSuc ?? '');
     }
   };
 
@@ -167,8 +223,8 @@ export function MovimientosAlmacen() {
     setExito('');
     setBuscando(true);
     try {
-      // Traspaso: stock en el almacén de origen · Ingreso: en el de destino
-      const codSuc = tipo === 'TRASPASO' ? almacenOrigen : almacenDestino;
+      // Traspaso (interno o externo): stock en el almacén de origen · Ingreso: en el de destino
+      const codSuc = esTraspaso ? almacenOrigen : almacenDestino;
       const { data } = await api.get<BusquedaProductosResponse>(
         '/productos/search/advanced',
         { params: { q: query, page: 1, limit: LIMIT, ...(codSuc ? { cod_suc: codSuc } : {}) } },
@@ -225,7 +281,7 @@ export function MovimientosAlmacen() {
       setError('Selecciona el almacén destino.');
       return;
     }
-    if (tipo === 'TRASPASO' && (!almacenOrigen || almacenOrigen === almacenDestino)) {
+    if (esTraspaso && (!almacenOrigen || almacenOrigen === almacenDestino)) {
       setError('Selecciona almacenes de origen y destino diferentes.');
       return;
     }
@@ -234,7 +290,7 @@ export function MovimientosAlmacen() {
     setExito('');
 
     // El traspaso se firma antes de registrarse
-    if (tipo === 'TRASPASO') {
+    if (esTraspaso) {
       setErrorFirma('');
       setFirmaAbierta(true);
       return;
@@ -281,6 +337,7 @@ export function MovimientosAlmacen() {
       const { data } = await api.post<MovimientoMercaderiaResponse>(
         '/productos/traspaso',
         {
+          modalidad: tipo === 'EXTERNO' ? 'EXTERNO' : 'INTERNO',
           cod_suc_ori: almacenOrigen,
           cod_suc_des: almacenDestino,
           ...firma,
@@ -295,7 +352,9 @@ export function MovimientosAlmacen() {
           ? `${data.message}. ` +
             (f.encargado
               ? `Entregó ${f.encargado.nombre || f.encargado.alias} y se lo llevó ${f.firmante.nombre || f.firmante.alias}`
-              : `Firmado por ${f.firmante.nombre || f.firmante.alias}`) +
+              : tipo === 'EXTERNO'
+                ? `Recibido y firmado por ${f.firmante.nombre || f.firmante.alias}`
+                : `Firmado por ${f.firmante.nombre || f.firmante.alias}`) +
             ` el ${f.fechaBolivia} a las ${f.horaBolivia}.`
           : data.message,
       );
@@ -317,8 +376,12 @@ export function MovimientosAlmacen() {
     <div>
       <header style={S.pageHeader}>
         <div>
-          <h1 style={S.pageTitle}>Movimientos entre almacenes</h1>
-          <p style={S.pageSubtitle}>Registra ingresos de mercadería y traspasos de stock.</p>
+          <h1 style={S.pageTitle}>{modo === 'IMPORTACIONES' ? 'Importaciones' : 'Movimientos entre almacenes'}</h1>
+          <p style={S.pageSubtitle}>
+            {modo === 'IMPORTACIONES'
+              ? 'Registra el ingreso de mercadería importada a un almacén.'
+              : 'Traspasos internos (mismo lugar) y externos (llegan de otra ubicación).'}
+          </p>
         </div>
       </header>
 
@@ -326,11 +389,12 @@ export function MovimientosAlmacen() {
       {error && <div style={S.errorBanner} role="alert">{error}</div>}
       {exito && <div style={S.successBanner} role="status">{exito}</div>}
 
-      <section style={S.card} aria-label="Tipo de movimiento">
+      {modo === 'MOVIMIENTOS' && (
+      <section style={S.card} aria-label="Tipo de traspaso">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {([
-            ['INGRESO', 'Actualizar mercadería', 'ti-package-import'],
-            ['TRASPASO', 'Traspaso entre almacenes', 'ti-transfer'],
+            ['INTERNO', 'Traspaso interno', 'ti-transfer'],
+            ['EXTERNO', 'Traspaso externo', 'ti-truck-delivery'],
           ] as const).map(([valor, etiqueta, icono]) => (
             <button
               key={valor}
@@ -344,7 +408,13 @@ export function MovimientosAlmacen() {
             </button>
           ))}
         </div>
+        <p style={{ fontSize: 12, color: BRAND.gray600, margin: '10px 0 0' }}>
+          {tipo === 'EXTERNO'
+            ? 'La mercadería llegó de otro lugar (en camión, con una hoja firmada). Eliges tu almacén como destino y firmas solo tú.'
+            : 'Los dos almacenes están en el mismo lugar: firman el que entrega y el que lleva los productos.'}
+        </p>
       </section>
+      )}
 
       <section style={S.card}>
         <h2 style={S.cardTitle}>Almacenes</h2>
@@ -354,65 +424,80 @@ export function MovimientosAlmacen() {
           <p style={{ color: BRAND.gray600, fontSize: 13 }}>No hay almacenes disponibles para movimientos.</p>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
-            {tipo === 'TRASPASO' && (
+            {esTraspaso && (
               <div>
-                <label htmlFor="almacen-origen" style={S.label}>Almacén de origen</label>
+                <label htmlFor="almacen-origen" style={S.label}>
+                  {tipo === 'EXTERNO' ? 'Almacén de origen (de donde vino)' : 'Almacén de origen'}
+                </label>
                 <select
                   id="almacen-origen"
                   style={S.select}
                   value={almacenOrigen}
                   onChange={(event) => cambiarOrigen(event.target.value)}
-                  disabled={enviando || (contexto?.origenes.length ?? 0) <= 1}
+                  disabled={enviando || (tipo === 'INTERNO' && origenesTraspaso.length <= 1)}
                 >
-                  {(contexto?.origenes ?? []).map((almacen) => (
+                  {origenesTraspaso.length === 0 && <option value="">Sin almacenes</option>}
+                  {origenesTraspaso.map((almacen) => (
                     <option key={almacen.codSuc} value={almacen.codSuc}>
                       {almacen.nomSuc} ({almacen.codSuc})
                     </option>
                   ))}
                 </select>
                 <p style={{ fontSize: 11, color: BRAND.gray600, margin: '4px 0 0' }}>
-                  Solo los almacenes que tienes asignados.
+                  {tipo === 'EXTERNO'
+                    ? 'Almacenes habilitados para traspaso externo.'
+                    : 'Solo los almacenes que tienes asignados.'}
                 </p>
               </div>
             )}
             <div>
-              <label htmlFor="almacen-destino" style={S.label}>Almacén destino</label>
+              <label htmlFor="almacen-destino" style={S.label}>
+                {tipo === 'EXTERNO' ? 'Almacén destino (el tuyo, que recibe)' : 'Almacén destino'}
+              </label>
               <select
                 id="almacen-destino"
                 style={S.select}
                 value={almacenDestino}
-                onChange={(event) => setAlmacenDestino(event.target.value)}
+                onChange={(event) => cambiarDestino(event.target.value)}
                 disabled={enviando}
               >
-                {(tipo === 'TRASPASO' ? destinosTraspaso : almacenes).map((almacen) => (
+                {(esTraspaso ? destinosTraspaso : almacenes).length === 0 && <option value="">Sin almacenes</option>}
+                {(esTraspaso ? destinosTraspaso : almacenes).map((almacen) => (
                   <option key={almacen.codSuc} value={almacen.codSuc}>
                     {almacen.nomSuc} ({almacen.codSuc})
                   </option>
                 ))}
               </select>
+              {tipo === 'EXTERNO' && (
+                <p style={{ fontSize: 11, color: BRAND.gray600, margin: '4px 0 0' }}>
+                  Solo tus almacenes habilitados para traspaso externo.
+                </p>
+              )}
             </div>
           </div>
         )}
-        {tipo === 'TRASPASO' && !loadingAlmacenes && !puedeTraspasar && (
+        {esTraspaso && !loadingAlmacenes && !puedeTraspasar && (
           <p style={{ color: BRAND.red, fontSize: 12, marginBottom: 0 }} role="alert">
-            {contexto?.puedeTraspasar
-              ? 'No tienes almacenes asignados. Pide al administrador que te asigne el almacén que manejas.'
-              : 'Solo un usuario con rol "Encargado de Almacen" puede registrar traspasos.'}
+            {!contexto?.puedeTraspasar
+              ? 'Solo un usuario con rol "Encargado de Almacen" puede registrar traspasos.'
+              : tipo === 'EXTERNO'
+                ? 'No tienes ningún almacén asignado que esté habilitado para traspaso externo. Pide al administrador que lo revise.'
+                : 'No tienes ningún almacén asignado que esté habilitado para traspaso interno. Pide al administrador que lo revise.'}
           </p>
         )}
-        {tipo === 'TRASPASO' && puedeTraspasar && almacenOrigen && almacenDestino && almacenOrigen !== almacenDestino && (
+        {esTraspaso && puedeTraspasar && almacenOrigen && almacenDestino && almacenOrigen !== almacenDestino && (
           <p style={{ fontSize: 12, color: BRAND.gray600, margin: '12px 0 0', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={badgeStyle(ETIQUETA_TIPO[tipoTraspaso].color)}>{ETIQUETA_TIPO[tipoTraspaso].texto}</span>
             {ETIQUETA_TIPO[tipoTraspaso].ayuda}
           </p>
         )}
-        {tipo === 'TRASPASO' && puedeTraspasar && destinoEsPrincipal && (
+        {tipo === 'INTERNO' && puedeTraspasar && destinoEsPrincipal && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: BRAND.gray600, marginTop: 8 }}>
             <input type="checkbox" checked={reposicion} disabled={enviando} onChange={(e) => setReposicion(e.target.checked)} />
             Es una reposición de tienda: ningún vendedor se lleva estos productos (firma solo el encargado)
           </label>
         )}
-        {tipo === 'TRASPASO' && almacenOrigen && almacenDestino && almacenOrigen === almacenDestino && (
+        {esTraspaso && almacenOrigen && almacenDestino && almacenOrigen === almacenDestino && (
           <p style={{ color: BRAND.red, fontSize: 12, marginBottom: 0 }} role="alert">
             El almacén de origen y destino deben ser diferentes.
           </p>
@@ -550,7 +635,7 @@ export function MovimientosAlmacen() {
                         aria-label={`Cantidad de ${producto.descPro}`}
                         disabled={enviando}
                       />
-                      {tipo === 'TRASPASO' && producto.stockAlmacen !== undefined && stockDe === almacenOrigen && (
+                      {esTraspaso && producto.stockAlmacen !== undefined && stockDe === almacenOrigen && (
                         <div style={{ fontSize: 11, marginTop: 4, color: cantidad > producto.stockAlmacen ? BRAND.red : BRAND.gray600 }}>
                           Disponible: {producto.stockAlmacen}
                         </div>
@@ -594,7 +679,7 @@ export function MovimientosAlmacen() {
           />
         </div>
 
-        {tipo === 'TRASPASO' && almacenOrigen && almacenDestino && (
+        {esTraspaso && almacenOrigen && almacenDestino && (
           <p style={{ color: BRAND.gray600, fontSize: 12 }}>
             {almacenNombre(almacenOrigen)} <i className="ti ti-arrow-right" aria-hidden="true" /> {almacenNombre(almacenDestino)}
           </p>
@@ -605,7 +690,7 @@ export function MovimientosAlmacen() {
           onClick={() => void registrarMovimiento()}
           disabled={
             enviando || loadingAlmacenes || almacenes.length === 0 || Boolean(almacenesError)
-            || (tipo === 'TRASPASO' && !puedeTraspasar)
+            || (esTraspaso && !puedeTraspasar)
           }
         >
           <i className={`ti ${tipo === 'INGRESO' ? 'ti-package-import' : 'ti-transfer'}`} aria-hidden="true" />

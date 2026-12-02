@@ -26,9 +26,12 @@ export function Login() {
     } catch (err) {
       // 429: alias bloqueado temporalmente tras 5 intentos fallidos
       const resp = (err as { response?: { status?: number; data?: { message?: string } } }).response;
+      // 403: usuario de otra empresa (SIAM solo está habilitado para MAC)
       setError(resp?.status === 429
         ? (resp.data?.message ?? 'Demasiados intentos fallidos. Intente más tarde.')
-        : 'Alias o contraseña incorrectos.');
+        : resp?.status === 403
+          ? (resp.data?.message ?? 'Su usuario no puede ingresar a SIAM.')
+          : 'Alias o contraseña incorrectos.');
     } finally {
       setLoading(false);
     }
