@@ -1,9 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
 import api from '../api/axios';
 import { BRAND, S, btnStyle } from '../components/ui/tokens';
-import type { ClienteVenta, Producto } from '../types';
+import type { ClienteVenta } from '../types';
 import { fmtBs, precioBaseBs, useDolarParalelo } from '../utils/precios';
 import { PrecioEnteroInput } from '../components/ui/PrecioEnteroInput';
+import { EVENTO_PARA_VENTA, tomarProductosParaVenta, type ProductoCarrito } from '../utils/carritoBusqueda';
+import { useNavigate } from 'react-router-dom';
 
 const COD_CLI_OCASIONAL = 1;
 const COD_SUC_MOTORZONE = '00011';
@@ -43,7 +45,7 @@ interface ItemCarrito {
   pmayPro: number;
 }
 
-function nuevoItem(p: Producto, stock: StockFab, tipoCambio: number | null): ItemCarrito {
+function nuevoItem(p: ProductoCarrito, stock: StockFab, tipoCambio: number | null): ItemCarrito {
   const base = precioBaseBs(p, tipoCambio);
   return {
     idFab: p.idFab!,
@@ -95,36 +97,42 @@ export function NuevaVenta() {
   };
   const { tipoCambio, error: errorTc } = useDolarParalelo(recalcularBases);
 
-  // Producto pendiente desde búsqueda
-  useEffect(() => {
-    const pendiente = localStorage.getItem('siam_producto_pendiente');
-    if (!pendiente) return;
-    localStorage.removeItem('siam_producto_pendiente');
-    const p: Producto = JSON.parse(pendiente);
-    if (!p.idFab || !(p.pmayPro || p.plisPro)) return;
-    if (carrito.find((i) => i.idFab === p.idFab)) return;
-    // El precio base se completa cuando llega el dólar paralelo (efecto de arriba)
-    api.get<StockFab>(`/productos/stock-fab/${p.idFab}`).then(({ data }) => {
-      setCarrito((prev) => [...prev, nuevoItem(p, data, tcRef.current)]);
-    }).catch(() => {});
-  }, []);
 
   const [queryCliente, setQueryCliente]       = useState('');
   const [clienteResults, setClienteResults]   = useState<ClienteVenta[]>([]);
   const [loadingCliente, setLoadingCliente]   = useState(false);
-  const [queryProducto, setQueryProducto]     = useState('');
-  const [productoResults, setProductoResults] = useState<Producto[]>([]);
-  const [loadingProducto, setLoadingProducto] = useState(false);
   const [loading, setLoading]                 = useState(false);
   const [msg, setMsg]                         = useState<{ text: string; type: 'ok' | 'err' } | null>(null);
   const [expandedStock, setExpandedStock]     = useState<number | null>(null);
-  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navigate = useNavigate();
   const debounceCliente = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flash = (text: string, type: 'ok' | 'err' = 'ok') => {
     setMsg({ text, type });
     setTimeout(() => setMsg(null), 5000);
   };
+
+  // Productos que llegan desde el carrito de la barra superior ("Realizar venta").
+  // La pantalla sigue montada al navegar, así que se escucha el aviso además de
+  // revisar al montar. El precio base se completa al llegar el dólar paralelo.
+  useEffect(() => {
+    const recibir = () => {
+      const productos = tomarProductosParaVenta().filter((p) => p.idFab && (p.pmayPro || p.plisPro));
+      if (productos.length === 0) return;
+      Promise.all(productos.map((p) =>
+        api.get<StockFab>(`/productos/stock-fab/${p.idFab}`)
+          .then(({ data }) => nuevoItem(p, data, tcRef.current))
+          .catch(() => null),
+      )).then((nuevos) => {
+        const ok = nuevos.filter((n): n is ItemCarrito => n !== null);
+        setCarrito((prev) => [...prev, ...ok.filter((n) => !prev.some((i) => i.idFab === n.idFab))]);
+        if (ok.length < nuevos.length) flash('No se pudo obtener el stock de algunos productos; vuelve a agregarlos.', 'err');
+      });
+    };
+    recibir();
+    window.addEventListener(EVENTO_PARA_VENTA, recibir);
+    return () => window.removeEventListener(EVENTO_PARA_VENTA, recibir);
+  }, []);
 
   const buscarCliente = async (val: string) => {
     if (debounceCliente.current) clearTimeout(debounceCliente.current);
@@ -153,34 +161,6 @@ export function NuevaVenta() {
       const m = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       flash(m ?? 'No se pudo cargar el cliente ocasional.', 'err');
     }
-  };
-
-  const handleProductoChange = (val: string) => {
-    setQueryProducto(val);
-    if (debounce.current) clearTimeout(debounce.current);
-    if (!val.trim()) { setProductoResults([]); return; }
-    setLoadingProducto(true);
-    debounce.current = setTimeout(async () => {
-      try {
-        const { data } = await api.get('/productos/search', { params: { q: val.trim(), limit: 8 } });
-        setProductoResults(Array.isArray(data.data) ? data.data : []);
-      } catch { setProductoResults([]); }
-      finally { setLoadingProducto(false); }
-    }, 400);
-  };
-
-  const agregarAlCarrito = async (p: Producto) => {
-    if (!p.idFab || precioBaseBs(p, tipoCambio) <= 0) return;
-    if (carrito.find((i) => i.idFab === p.idFab)) {
-      flash('Este producto ya está en el carrito.', 'err');
-      setQueryProducto(''); setProductoResults([]);
-      return;
-    }
-    try {
-      const { data } = await api.get<StockFab>(`/productos/stock-fab/${p.idFab}`);
-      setCarrito((prev) => [...prev, nuevoItem(p, data, tipoCambio)]);
-    } catch { flash('Error al obtener stock.', 'err'); }
-    setQueryProducto(''); setProductoResults([]);
   };
 
   const cambiarCantidad = (idFab: number, nuevaCantidad: number) => {
@@ -342,32 +322,21 @@ export function NuevaVenta() {
         )}
       </div>
 
-      {/* Buscador productos */}
-      <div style={S.card}>
-        <div style={S.cardTitle}>Agregar productos</div>
-        <div style={{ position: 'relative' }}>
-          <input style={S.input} value={queryProducto}
-            onChange={(e) => handleProductoChange(e.target.value)}
-            placeholder="Buscar por nombre, código, marca..."
-          />
-          {loadingProducto && <div style={{ padding: '8px 12px', fontSize: 12, color: BRAND.gray600 }}>Buscando…</div>}
-          {productoResults.length > 0 && (
-            <div style={{ position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0, background: BRAND.white, border: `1px solid ${BRAND.gray200}`, borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.10)', zIndex: 200, maxHeight: 320, overflowY: 'auto' }}>
-              {productoResults.map((p) => (
-                <div key={p.idFab} style={{ padding: '10px 14px', borderBottom: `1px solid ${BRAND.gray200}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.descPro}</div>
-                    <div style={{ fontSize: 11, color: BRAND.gray600 }}>{p.codFab} · {p.marca ?? '—'} · Mayor <strong>{precioBaseBs(p, tipoCambio) ? `Bs ${precioBaseBs(p, tipoCambio)}` : '—'}</strong></div>
-                  </div>
-                  <button style={btnStyle('primary')} onClick={() => agregarAlCarrito(p)} disabled={!p.idFab || precioBaseBs(p, tipoCambio) <= 0}>
-                    <i className="ti ti-plus" /> Agregar
-                  </button>
-                </div>
-              ))}
+      {/* Los productos llegan desde el carrito de Búsqueda avanzada */}
+      {carrito.length === 0 && (
+        <div style={{ ...S.card, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+          <div>
+            <div style={S.cardTitle}>Productos</div>
+            <div style={{ fontSize: 13, color: BRAND.gray600 }}>
+              Agrega productos en <strong>Búsqueda avanzada</strong> con el ícono <i className="ti ti-shopping-cart-plus" aria-hidden="true" /> y
+              luego presiona <strong>Realizar venta</strong> en el carrito de arriba.
             </div>
-          )}
+          </div>
+          <button style={btnStyle('secondary')} onClick={() => navigate('/busqueda')}>
+            <i className="ti ti-search" aria-hidden="true" /> Ir a Búsqueda avanzada
+          </button>
         </div>
-      </div>
+      )}
 
       {/* Carrito */}
       {carrito.length > 0 && (

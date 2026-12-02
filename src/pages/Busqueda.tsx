@@ -4,9 +4,9 @@ import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
 import type { Producto, AdvancedSearchParams, ProductoDetalle } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { EditarProductoModal } from '../components/productos/EditarProductoModal';
-import { useNavigate } from 'react-router-dom';
 import css from './Busqueda.module.css';
 import { fmtBs, useDolarParalelo } from '../utils/precios';
+import { agregarAlCarrito, useCarritoBusqueda } from '../utils/carritoBusqueda';
 
 interface BusquedaProps {
   quickSearch?: string;
@@ -33,12 +33,13 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
   const [page, setPage]         = useState(1);
   const [loading, setLoading]   = useState(false);
   const [searched, setSearched] = useState(false);
-  const navigate = useNavigate();
   const { usuario } = useAuth();
   // Editar productos: solo Administrador (el backend también lo exige)
   const esAdmin = usuario?.roles?.includes('Administrador') ?? false;
   // Precios en Bs: los de la BD están en dólares × dólar paralelo vigente
   const { tipoCambio, error: errorTc } = useDolarParalelo();
+  const puedeVender = usuario?.roles?.some((r) => r === 'Vendedor' || r === 'Administrador') ?? false;
+  const enCarrito = new Set(useCarritoBusqueda().map((i) => i.idFab));
   const [editando, setEditando] = useState(false);
   const [aviso, setAviso] = useState('');
 
@@ -201,16 +202,25 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                           </span>
                         </td>
                         <td style={S.td} onClick={(e) => e.stopPropagation()}>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap' }}>
-                            <button style={btnStyle('secondary', 'sm')}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                localStorage.setItem('siam_producto_pendiente', JSON.stringify(p));
-                                navigate('/ventas/nueva');
-                              }}>
-                              <i className="ti ti-shopping-cart" aria-hidden="true" /> Venta
-                            </button>
-                          </div>
+                          {puedeVender && (() => {
+                            const agregado = !!p.idFab && enCarrito.has(p.idFab);
+                            const sinPrecio = !p.idFab || !(Number(p.pmayPro) > 0 || Number(p.plisPro) > 0);
+                            return (
+                              <button
+                                style={{
+                                  ...btnStyle(agregado ? 'secondary' : 'primary', 'sm'),
+                                  width: 34, justifyContent: 'center', padding: '6px 0',
+                                  ...(agregado ? { color: '#1a7a40', background: '#eaf7ee' } : {}),
+                                }}
+                                disabled={agregado || sinPrecio}
+                                title={agregado ? 'Ya está en el carrito' : sinPrecio ? 'Sin precio' : 'Agregar al carrito'}
+                                aria-label={agregado ? `${p.descPro} ya está en el carrito` : `Agregar ${p.descPro} al carrito`}
+                                onClick={(e) => { e.stopPropagation(); agregarAlCarrito(p); }}
+                              >
+                                <i className={`ti ${agregado ? 'ti-shopping-cart-check' : 'ti-shopping-cart-plus'}`} aria-hidden="true" style={{ fontSize: 16 }} />
+                              </button>
+                            );
+                          })()}
                         </td>
                       </tr>
                     ))}
