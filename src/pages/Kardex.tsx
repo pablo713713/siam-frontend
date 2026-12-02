@@ -131,14 +131,17 @@ export function Kardex() {
     cerrarKardex();
   };
 
-  const cargarKardex = async (productoId: number, suc = codSuc, fecha = fechaDesde) => {
+  // El kardex es de un código de fábrica (ID_FAB), no del producto agrupado:
+  // en el legacy un producto junta derecho/izquierdo y varias marcas.
+  const cargarKardex = async (prod: Pick<Producto, 'id' | 'idFab'>, suc = codSuc, fecha = fechaDesde) => {
     if (!suc) return;
     setLoadingKardex(true);
     try {
       const params: Record<string, string> = { codSuc: suc };
+      if (prod.idFab) params.idFab = String(prod.idFab);
       if (fecha) params.fechaDesde = fecha;
 
-      const { data } = await api.get(`/productos/${productoId}/kardex-almacen`, { params });
+      const { data } = await api.get(`/productos/${prod.id}/kardex-almacen`, { params });
       setInfo(data.info);
       setMovimientos(data.movimientos ?? []);
       setStockActual(typeof data.stockActual === 'number' ? data.stockActual : null);
@@ -153,7 +156,7 @@ export function Kardex() {
     setSugerenciasAbiertas(false);
     setProductoSel(p);
     setPeriodoSel(''); setFechaDesde('');
-    cargarKardex(p.id, codSuc, '');
+    cargarKardex(p, codSuc, '');
   };
 
   // Se mantiene el almacén elegido para el siguiente producto
@@ -167,13 +170,13 @@ export function Kardex() {
     setPeriodoSel(periodo.label);
     const fecha = typeof periodo.value === 'function' ? periodo.value() : periodo.value;
     setFechaDesde(fecha);
-    cargarKardex(productoSel.id, codSuc, fecha);
+    cargarKardex(productoSel, codSuc, fecha);
   };
 
   const seleccionarAlmacen = (suc: string) => {
     if (!productoSel) return;
     setCodSuc(suc);
-    cargarKardex(productoSel.id, suc, fechaDesde);
+    cargarKardex(productoSel, suc, fechaDesde);
   };
 
   const formatFecha = (f: string) => {
@@ -384,7 +387,7 @@ export function Kardex() {
                       onChange={(e) => {
                         setFechaDesde(e.target.value);
                         setPeriodoSel('');
-                        if (productoSel) cargarKardex(productoSel.id, codSuc, e.target.value);
+                        if (productoSel) cargarKardex(productoSel, codSuc, e.target.value);
                       }}
                     />
                   </div>
