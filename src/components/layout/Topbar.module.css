@@ -280,14 +280,18 @@
 .cartRemove {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 26px;
+  gap: 4px;
   height: 26px;
+  padding: 0 8px;
   border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #999999;
+  border: 1px solid #E5E5E5;
+  background: #FFFFFF;
+  color: #666666;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .cartRemove:hover {

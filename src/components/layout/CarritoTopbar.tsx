@@ -6,6 +6,7 @@ import {
   enviarANuevaVenta, quitarDelCarrito, useCarritoBusqueda, vaciarCarrito, ventaEnRevision,
 } from '../../utils/carritoBusqueda';
 import css from './Topbar.module.css';
+import { IconoCarrito, IconoCarritoMas, IconoX } from '../ui/Iconos';
 
 /** Ícono de carrito con contador y lista flotante (solo Vendedor y Administrador). */
 export function CarritoTopbar() {
@@ -53,7 +54,7 @@ export function CarritoTopbar() {
         aria-label={`Carrito: ${items.length} producto${items.length === 1 ? '' : 's'}`}
         aria-expanded={abierto}
       >
-        <i className="ti ti-shopping-cart" aria-hidden="true" style={{ fontSize: 18 }} />
+        <IconoCarrito size={20} />
         {items.length > 0 && <span className={css.cartBadge}>{items.length > 99 ? '99+' : items.length}</span>}
       </button>
 
@@ -69,7 +70,7 @@ export function CarritoTopbar() {
           {items.length === 0 ? (
             <div className={css.cartEmpty}>
               No hay productos. Agrégalos desde <strong>Búsqueda avanzada</strong> (Ctrl+B) con el ícono
-              {' '}<i className="ti ti-shopping-cart-plus" aria-hidden="true" />.
+              {' '}<span style={{ display: 'inline-block', verticalAlign: 'middle' }}><IconoCarritoMas size={16} /></span>.
             </div>
           ) : (
             <ul className={css.cartList}>
@@ -85,9 +86,9 @@ export function CarritoTopbar() {
                     <button
                       className={css.cartRemove}
                       onClick={() => quitarDelCarrito(p.idFab!)}
-                      title="Quitar" aria-label={`Quitar ${p.descPro}`}
+                      title="Quitar solo este producto del carrito" aria-label={`Quitar ${p.descPro}`}
                     >
-                      <i className="ti ti-x" aria-hidden="true" />
+                      <IconoX size={14} /> Quitar
                     </button>
                   </li>
                 );

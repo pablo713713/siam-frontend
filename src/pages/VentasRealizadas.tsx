@@ -12,6 +12,8 @@ export interface VentaResumen {
   tipoVenta: string;
   descuento: number;
   codUsu: string;
+  /** Nombre y apellido del vendedor. */
+  nomVendedor?: string | null;
   nomCliente: string | null;
   apeCliente: string | null;
   razonSocial: string | null;
@@ -367,7 +369,7 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
                       detalle.numCiNit ? ['CI / NIT', detalle.numCiNit] : null,
                       detalle.descuento > 0 ? ['Descuento', `${detalle.descuento}%`] : null,
                       detalle.obs ? ['Observación', detalle.obs] : null,
-                      ['Vendedor', detalle.codUsu],
+                      ['Vendedor', detalle.nomVendedor || detalle.codUsu],
                     ] as ([string, string] | null)[]).filter((row): row is [string, string] => row !== null).map(([label, value]) => (
                       <tr key={label}>
                         <td style={{ ...S.td, color: BRAND.gray600, fontWeight: 600, width: 130, fontSize: 12 }}>{label}</td>
