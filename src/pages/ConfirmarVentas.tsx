@@ -369,13 +369,10 @@ export function ConfirmarVenta() {
       {!loading && ventas.length > 0 && (
         <div style={{ display: 'flex', gap: 16, marginBottom: 20, flexWrap: 'wrap' }}>
           {[
-            { label: 'Ventas pendientes', value: String(ventas.length), icon: 'ti-clock', color: '#e67e00' },
-            { label: 'Monto pendiente', value: fmtMoney(totalPendiente), icon: 'ti-cash', color: '#185fa5' },
+            { label: 'Ventas pendientes', value: String(ventas.length) },
+            { label: 'Monto pendiente', value: fmtMoney(totalPendiente) },
           ].map(stat => (
             <div key={stat.label} style={{ background: BRAND.white, border: `1px solid ${BRAND.gray200}`, borderRadius: 10, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '1 1 220px' }}>
-              <div style={{ width: 40, height: 40, borderRadius: 10, background: BRAND.gray50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <i className={`ti ${stat.icon}`} style={{ fontSize: 20, color: stat.color }} />
-              </div>
               <div>
                 <div style={{ fontSize: 11, color: BRAND.gray600, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase' }}>{stat.label}</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: BRAND.black }}>{stat.value}</div>
