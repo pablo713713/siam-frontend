@@ -22,7 +22,7 @@ const NAV: NavItem[] = [
   { icon: 'ti-qrcode',           label: 'Pagos QR',          to: '/pagos-qr',     requiredRole: 'Administrador' },
   { section: 'Inventario' },
   { icon: 'ti-search',           label: 'Busqueda Avanzada', to: '/busqueda'      },
-  { icon: 'ti-list',             label: 'Kardex',            to: '/kardex'        },
+  { icon: 'ti-list',             label: 'Kardex',            to: '/kardex',       anyRole: ['Administrador', 'Acceso al Kardex'] },
   { icon: 'ti-transfer',         label: 'Movimientos de almacén', to: '/productos/movimientos' },
   { icon: 'ti-history',          label: 'Historial de traspasos', labelSinAdmin: 'Historial de salidas', to: '/productos/traspasos', anyRole: ['Administrador', 'Encargado de Almacen'] },
   { icon: 'ti-file-pencil',      label: 'Historial de productos', to: '/productos/historial', requiredRole: 'Administrador' },
