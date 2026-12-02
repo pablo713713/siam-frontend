@@ -87,7 +87,9 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
 
   const cerrarPanel = () => { setProductoSel(null); setResumen(null); };
 
-  // Tras editar: refleja los datos nuevos en la tabla y en el panel sin volver a buscar
+  // Tras editar: refleja los datos nuevos en la tabla y en el panel sin volver a buscar.
+  // La selección se actualiza con el MISMO objeto del nuevo arreglo para que el
+  // resaltado (que es por referencia, fila a fila) siga coincidiendo tras editar.
   const productoEditado = (p: ProductoDetalle, mensaje: string) => {
     const actualizar = (r: Producto): Producto => r.idFab !== p.idFab ? r : {
       ...r,
@@ -96,8 +98,10 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
       plisPro: p.plisPro, pminPro: p.pminPro, pmayPro: p.pmayPro,
       plisBs: p.plisBs, pminBs: p.pminBs, pmayBs: p.pmayBs,
     };
-    setResults((prev) => prev.map(actualizar));
-    setProductoSel((prev) => (prev ? actualizar(prev) : prev));
+    const nuevos = results.map(actualizar);
+    const idxSel = productoSel ? results.indexOf(productoSel) : -1;
+    setResults(nuevos);
+    if (productoSel) setProductoSel(idxSel >= 0 ? nuevos[idxSel] : actualizar(productoSel));
     setEditando(false);
     setAviso(mensaje);
     setTimeout(() => setAviso(''), 6000);
@@ -172,16 +176,17 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                       <th style={{ ...S.th, textAlign: 'right' }}>P. Detalle</th>
                       <th style={{ ...S.th, textAlign: 'right' }}>P. Mayor</th>
                       <th style={{ ...S.th, textAlign: 'right' }}>P. CIIF</th>
-                      <th style={S.th}>Estado</th>
                       <th style={S.th}></th>
                     </tr>
                   </thead>
                   <tbody>
+                    {/* Resaltado por REFERENCIA exacta (productoSel === p):
+                        solo la fila clickeada, nunca un grupo por id/descripción */}
                     {results.map((p) => (
                       <tr
                         key={p.id}
                         onClick={() => seleccionarProducto(p)}
-                        className={`${css.tableRow} ${productoSel?.id === p.id ? css.tableRowSelected : ''}`}
+                        className={`${css.tableRow} ${productoSel === p ? css.tableRowSelected : ''}`}
                       >
                         <td style={{ ...S.td, fontSize: 12 }}>{p.codFab ?? '—'}</td>
                         <td style={S.td}>{p.marca ?? '—'}</td>
@@ -190,11 +195,6 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                         <td style={{ ...S.td, textAlign: 'right' }}>{p.pminPro ? `$${p.pminPro.toFixed(2)}` : '—'}</td>
                         <td style={{ ...S.td, textAlign: 'right' }}>{p.pmayPro ? `$${p.pmayPro.toFixed(2)}` : '—'}</td>
                         <td style={{ ...S.td, textAlign: 'right' }}>{p.ciffSus ? `$${p.ciffSus.toFixed(2)}` : '—'}</td>
-                        <td style={S.td}>
-                          <span style={badgeStyle(p.estado === 'A' ? 'green' : 'red')}>
-                            {p.estado === 'A' ? 'Activo' : p.estado ?? '—'}
-                          </span>
-                        </td>
                         <td style={S.td} onClick={(e) => e.stopPropagation()}>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap' }}>
                             <button style={btnStyle('secondary', 'sm')}

@@ -85,12 +85,20 @@
   transition: background 0.12s;
 }
 
-.tableRow:hover td {
-  background: #F6F6F6;
+/* Base: fila en blanco (el fondo por defecto de la tabla) */
+.tableRow td {
+  background: #FFFFFF;
 }
 
-.tableRowSelected td {
-  background: #ffeaea;
+/* Hover: gris, nunca rojo (el rojo se lee como "sin stock / no disponible") */
+.tableRow:hover td {
+  background: #F1F1F1;
+}
+
+/* Seleccionada: mismo gris, un punto más marcado */
+.tableRowSelected td,
+.tableRowSelected:hover td {
+  background: #E7E7E7;
 }
 
 .detailPanel {
