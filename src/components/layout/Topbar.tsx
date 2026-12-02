@@ -16,6 +16,8 @@ const ROUTE_LABELS: Record<string, string> = {
   '/tipo-cambio': 'Tipo de Cambio',
   '/auditoria':   'Auditoría',
   '/pagos-qr':    'Pagos por QR',
+  '/importaciones': 'Importaciones',
+  '/admin/almacenes': 'Almacenes',
 };
 
 export function Topbar() {

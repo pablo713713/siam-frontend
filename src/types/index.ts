@@ -218,11 +218,15 @@ export interface IngresoMercaderiaRequest {
 }
 
 // Tipo de traspaso: lo calcula el backend según origen y destino
-export type TipoTraspaso = 'INGRESO_TIENDA' | 'SALIDA_VENTA' | 'ENTRE_ALMACENES' | 'DEVOLUCION';
+export type TipoTraspaso = 'INGRESO_TIENDA' | 'SALIDA_VENTA' | 'ENTRE_ALMACENES' | 'DEVOLUCION' | 'EXTERNO';
+
+/** INTERNO: mismo lugar (firmas de siempre). EXTERNO: viene de otra ubicación; firma solo el encargado de destino. */
+export type ModalidadTraspaso = 'INTERNO' | 'EXTERNO';
 // Tipos que se registran desde Movimientos (la devolución se registra desde el historial)
 export type TipoTraspasoRegistro = Exclude<TipoTraspaso, 'DEVOLUCION'>;
 
 export interface TraspasoAlmacenRequest {
+  modalidad?: ModalidadTraspaso;
   cod_suc_ori: string;
   cod_suc_des: string;
   // El encargado que registra se toma del token en el backend
@@ -236,8 +240,11 @@ export interface TraspasoAlmacenRequest {
 
 export interface ContextoTraspaso {
   puedeTraspasar: boolean;
-  origenes: Almacen[];      // almacenes asignados al usuario
+  origenes: Almacen[];      // almacenes asignados al usuario (traspaso interno)
   destinos: Almacen[];
+  // Solo almacenes con la modalidad marcada por el Administrador
+  interno?: { origenes: Almacen[]; destinos: Almacen[] };  // origen: los míos
+  externo?: { origenes: Almacen[]; destinos: Almacen[] };  // destino: los míos (recibo yo)
   almacenPrincipal: string; // 00011 MOTOR ZONE
   almacenesTienda: string[];
 }

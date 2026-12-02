@@ -21,6 +21,7 @@ const TITULO_TIPO: Record<TipoTraspaso, string> = {
   SALIDA_VENTA: 'Salida',
   INGRESO_TIENDA: 'Ingreso a tienda',
   ENTRE_ALMACENES: 'Traspaso entre almacenes',
+  EXTERNO: 'Traspaso externo',
 };
 
 /**
@@ -113,6 +114,11 @@ export function FirmaTraspasoModal({
         <p style={{ fontSize: 12, color: BRAND.gray600, margin: '0 0 16px' }}>
           {totalProductos} producto{totalProductos === 1 ? '' : 's'} · {totalUnidades} unidad{totalUnidades === 1 ? '' : 'es'}
         </p>
+        {tipo === 'EXTERNO' && (
+          <p style={{ fontSize: 12, color: BRAND.gray700, background: BRAND.gray50, border: `1px solid ${BRAND.gray200}`, borderRadius: 6, padding: '8px 10px', margin: '0 0 14px' }}>
+            La mercadería llegó de otra ubicación. Firmas solo tú, que la recibiste; el respaldo del origen es la hoja firmada que dejaron.
+          </p>
+        )}
 
         {firmaVendedor && (
           <div style={{ display: 'flex', gap: 8, marginBottom: 14 }} aria-label="Pasos de la firma">

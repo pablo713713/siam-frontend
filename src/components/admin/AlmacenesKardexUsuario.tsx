@@ -6,8 +6,6 @@ import type { Almacen } from '../../types';
 
 interface Props {
   codUsu: string;
-  /** Almacenes habilitados en el sistema (los que se pueden asignar). */
-  almacenes: Almacen[];
   esAdmin: boolean;
   onMensaje: (texto: string, tipo?: 'ok' | 'err') => void;
 }
@@ -16,8 +14,15 @@ interface Props {
  * Almacenes cuyo kardex puede ver un usuario con el rol "Acceso al Kardex"
  * (SISTEMA_USUARIO_KARDEX). Es independiente de los almacenes para traspasos.
  */
-export function AlmacenesKardexUsuario({ codUsu, almacenes, esAdmin, onMensaje }: Props) {
+export function AlmacenesKardexUsuario({ codUsu, esAdmin, onMensaje }: Props) {
+  // Solo se pueden asignar almacenes con el kardex habilitado (Administración → Almacenes)
+  const [almacenes, setAlmacenes] = useState<Almacen[]>([]);
   const [asignados, setAsignados] = useState<Almacen[]>([]);
+  useEffect(() => {
+    api.get<Almacen[]>('/almacenes/config/kardex')
+      .then(({ data }) => setAlmacenes(Array.isArray(data) ? data : []))
+      .catch(() => setAlmacenes([]));
+  }, []);
   const [seleccion, setSeleccion] = useState('');
   const [guardando, setGuardando] = useState(false);
 

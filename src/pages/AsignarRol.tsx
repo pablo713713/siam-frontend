@@ -437,7 +437,6 @@ export function AsignarRol() {
           {!loadingRoles && tieneKardex && usuarioSel && (
             <AlmacenesKardexUsuario
               codUsu={usuarioSel.codUsu}
-              almacenes={almacenes}
               esAdmin={esAdminSel}
               onMensaje={flash}
             />

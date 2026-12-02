@@ -21,7 +21,8 @@ import { VentasRealizadas } from './pages/VentasRealizadas';
 import { ConfirmarVenta } from './pages/ConfirmarVentas';
 import { Devoluciones } from './pages/Devoluciones';
 import { Creditos } from './pages/Creditos';
-import { MovimientosAlmacen } from './pages/MovimientosAlmacen';
+import { MovimientosAlmacen, Importaciones } from './pages/MovimientosAlmacen';
+import { ConfigAlmacenes } from './pages/ConfigAlmacenes';
 import { HistorialTraspasos } from './pages/HistorialTraspasos';
 import { HistorialProductos } from './pages/HistorialProductos';
 import { CreditosAbiertos } from './pages/CreditosAbiertos';
@@ -56,6 +57,9 @@ const RUTAS: RutaApp[] = [
   { path: '/busqueda', element: <Busqueda /> },
   { path: '/kardex', element: <Kardex />, roles: KARDEX },
   { path: '/productos/movimientos', element: <MovimientosAlmacen /> },
+  // Antes "Actualizar mercadería" dentro de Movimientos
+  { path: '/importaciones', element: <Importaciones />, roles: ['Administrador', 'Encargado de Almacen'] },
+  { path: '/admin/almacenes', element: <ConfigAlmacenes />, roles: ADMIN },
   { path: '/productos/historial', element: <HistorialProductos />, roles: ADMIN },
   { path: '/productos/traspasos', element: <HistorialTraspasos />, roles: ['Administrador', 'Encargado de Almacen'] },
   // Movimientos de todos los almacenes juntos: solo Administrador
