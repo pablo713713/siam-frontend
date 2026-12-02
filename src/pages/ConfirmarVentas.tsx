@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from '../api/axios';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
+import { TableWrap } from '../components/ui/TableWrap';
+import { Pagination } from '../components/ui/Pagination';
 import {
   Calendario,
   fmtDate,
@@ -395,7 +397,7 @@ export function ConfirmarVenta() {
 
         {!loading && ventas.length > 0 && (
           <>
-            <div style={{ overflowX: 'auto' }}>
+            <TableWrap etiqueta="Ventas pendientes">
               <table style={S.table}>
                 <thead>
                   <tr>
@@ -425,14 +427,16 @@ export function ConfirmarVenta() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
 
-            {meta && meta.totalPages > 1 && (
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 20 }}>
-                <button style={btnStyle()} disabled={page <= 1} onClick={() => cargar(page - 1)}><i className="ti ti-chevron-left" /> Anterior</button>
-                <span style={{ fontSize: 13, color: BRAND.gray600 }}>Página {meta.page} de {meta.totalPages} — {meta.total} ventas pendientes</span>
-                <button style={btnStyle()} disabled={page >= meta.totalPages} onClick={() => cargar(page + 1)}>Siguiente <i className="ti ti-chevron-right" /></button>
-              </div>
+            {meta && (
+              <Pagination
+                page={page}
+                totalPages={meta.totalPages}
+                total={meta.total}
+                onPage={(p) => void cargar(p)}
+                etiqueta="ventas pendientes"
+              />
             )}
           </>
         )}

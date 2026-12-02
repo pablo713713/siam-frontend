@@ -6,5 +6,6 @@
 @media (max-width: 1023px) {
   .btnTouch {
     min-height: 44px;   /* objetivo táctil mínimo recomendado */
+    min-width: 44px;    /* también en botones compactos (p. ej. paginación) */
   }
 }
