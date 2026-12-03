@@ -1,3 +1,4 @@
+import { avisarStockCambiado } from '../utils/eventosStock';
 import { useRef, useState } from 'react';
 import api from '../api/axios';
 import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
@@ -265,6 +266,7 @@ export function Devoluciones() {
             cantidad: it.cantidadDevolver,
           })),
         });
+        avisarStockCambiado();
 
         setExitoMsg(
           (data.codVentaCambio
@@ -288,6 +290,7 @@ export function Devoluciones() {
           })),
         });
 
+        avisarStockCambiado();
         const cierre = data.estado === 'C' ? ' El crédito quedó saldado por completo.' : '';
         setExitoMsg(
           `Devolución realizada correctamente. ${itemsSeleccionados.length} producto${itemsSeleccionados.length !== 1 ? 's' : ''} por ${fmtMoney(totalDevolver)}. ` +

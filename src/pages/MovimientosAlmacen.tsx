@@ -1,3 +1,4 @@
+import { avisarStockCambiado } from '../utils/eventosStock';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import api from '../api/axios';
@@ -307,6 +308,7 @@ export function MovimientosAlmacen({ modo = 'MOVIMIENTOS' }: { modo?: ModoPantal
         } satisfies IngresoMercaderiaRequest,
       );
       setExito(data.message);
+      avisarStockCambiado(items.map((i) => i.producto.idFab!));
       limpiarFormulario();
     } catch (requestError) {
       setError(getErrorMessage(requestError));
@@ -359,6 +361,8 @@ export function MovimientosAlmacen({ modo = 'MOVIMIENTOS' }: { modo?: ModoPantal
           : data.message,
       );
       setFirmaAbierta(false);
+      // Nueva venta (y otras pantallas abiertas) vuelven a leer el stock
+      avisarStockCambiado(items.map((i) => i.producto.idFab!));
       limpiarFormulario();
     } catch (requestError) {
       // Contraseña incorrecta, sin stock, etc.: se muestra dentro del modal

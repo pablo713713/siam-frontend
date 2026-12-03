@@ -1,3 +1,4 @@
+import { avisarPantallaActiva } from './utils/eventosStock';
 import { useEffect, useRef, type ReactNode } from 'react';
 import {
   BrowserRouter, Routes, Route, Navigate, matchPath, useLocation, useNavigate, type Location,
@@ -132,6 +133,8 @@ function PantallasVivas() {
       main.scrollTop = scrolls.current.get(clave) ?? 0;
     }
     anterior.current = clave;
+    // Las pantallas que muestran datos vivos (p. ej. stock en Nueva venta) se refrescan al volver
+    avisarPantallaActiva(clave);
     const guardar = () => scrolls.current.set(clave, main.scrollTop);
     main.addEventListener('scroll', guardar, { passive: true });
     return () => main.removeEventListener('scroll', guardar);
