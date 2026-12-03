@@ -1,6 +1,18 @@
+import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import css from './Sidebar.module.css';
+
+/** id compartido con el botón del menú del Topbar (aria-controls) */
+export const ID_SIDEBAR = 'siam-sidebar-nav';
+
+/** Rail compacto de tablet: en ese rango el ícono de la empresa es el
+ *  disparador del drawer (el botón del Topbar se oculta para no duplicarlo). */
+const MQ_RAIL = '(min-width: 1024px) and (max-width: 1199px)';
+
+/** Elementos enfocables dentro del drawer (para mover y atrapar el foco) */
+const SELECTOR_FOCO =
+  'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 interface NavItem {
   icon?: string;
@@ -39,14 +51,53 @@ const NAV: NavItem[] = [
   { icon: 'ti-arrow-back-up',    label: 'Devoluciones',      to: '/devoluciones', requiredRole: 'Administrador' },
 ];
 
-export function Sidebar() {
+interface SidebarProps {
+  /** true mientras el drawer está desplegado (solo ≤1199px) */
+  abierto?: boolean;
+  /** Cierre solicitado por el propio panel (selección de ruta / Escape) */
+  onCerrar?: () => void;
+  /** Apertura/cierre solicitado por el ícono de la empresa (solo rail de tablet) */
+  onAlternar?: () => void;
+  /** Botón del ícono de la empresa: por aquí devuelve el foco al cerrar */
+  logoRef?: Ref<HTMLButtonElement>;
+}
+
+export function Sidebar({ abierto = false, onCerrar, onAlternar, logoRef }: SidebarProps) {
   const { usuario } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const asideRef = useRef<HTMLElement | null>(null);
+  // Se evalúa ya en el primer render para no pintar un frame con la marca
+  // "equivocada" antes de que corra el efecto.
+  const [enRail, setEnRail] = useState(() => window.matchMedia(MQ_RAIL).matches);
+
+  // El ícono de la empresa solo actúa como disparador en el rail de tablet;
+  // fuera de ese rango se queda como marca (no debe alternar nada).
+  useEffect(() => {
+    const mq = window.matchMedia(MQ_RAIL);
+    const alCambiar = () => setEnRail(mq.matches);
+    alCambiar();
+    mq.addEventListener('change', alCambiar);
+    return () => mq.removeEventListener('change', alCambiar);
+  }, []);
+
+  // Al abrir: el foco entra al primer enlace del panel (no al disparador,
+  // que es el propio ícono de la empresa dentro del aside)
+  useEffect(() => {
+    if (!abierto) return;
+    const temporizador = window.setTimeout(() => {
+      const nav = asideRef.current?.querySelector<HTMLElement>('nav');
+      const primero = nav?.querySelector<HTMLElement>(SELECTOR_FOCO) ?? null;
+      primero?.focus();
+    }, 60);
+    return () => window.clearTimeout(temporizador);
+  }, [abierto]);
 
   const initials = usuario
     ? `${usuario.nombre?.[0] ?? ''}${usuario.apellido?.[0] ?? ''}`.toUpperCase()
     : '?';
+
+  const esAdmin = usuario?.roles?.includes('Administrador') ?? false;
 
   const navFiltrado = NAV.filter((item) => {
     if (item.anyRole) return usuario?.roles?.some((r) => item.anyRole!.includes(r)) ?? false;
@@ -54,25 +105,76 @@ export function Sidebar() {
     return usuario?.roles?.includes(item.requiredRole) ?? false;
   });
 
-  return (
-    <aside className={css.sidebar}>
-      {}
-      <div className={css.logoArea}>
-        <div className={css.logoInner}>
-          <div className={css.logoBars}>
-            {[28, 22, 16].map((h, i) => (
-              <div key={i} className={css.logoBar} style={{ height: h }} />
-            ))}
-          </div>
-          <div>
-            <div className={css.logoText}>SIAM</div>
-            <div className={css.logoSub}>Maximport</div>
-          </div>
-        </div>
-      </div>
+  // Mientras el drawer está abierto el Tab queda dentro del panel (es modal);
+  // si no está abierto no se intercepta nada (el rail de tablet es de tabulación normal).
+  const controlarTab = (evento: KeyboardEvent<HTMLElement>) => {
+    if (!abierto || evento.key !== 'Tab') return;
+    const foco = asideRef.current?.querySelectorAll<HTMLElement>(SELECTOR_FOCO);
+    if (!foco || foco.length === 0) return;
+    const primero = foco[0];
+    const ultimo = foco[foco.length - 1];
+    if (evento.shiftKey && document.activeElement === primero) {
+      evento.preventDefault();
+      ultimo.focus();
+    } else if (!evento.shiftKey && document.activeElement === ultimo) {
+      evento.preventDefault();
+      primero.focus();
+    }
+  };
 
-      {}
-      <nav className={css.nav}>
+  // Ícono de la empresa: siempre de CUATRO barras (en todos los rangos)
+  const marca = (
+    <div className={css.logoInner}>
+      <div className={css.logoBars}>
+        {[28, 22, 16, 10].map((h, i) => (
+          <div key={i} className={css.logoBar} style={{ height: h }} />
+        ))}
+      </div>
+      <div className={css.logoTextWrap}>
+        <div className={css.logoText}>SIAM</div>
+        <div className={css.logoSub}>Maximport</div>
+      </div>
+    </div>
+  );
+
+  // Rail de tablet: el ícono es el único disparador del drawer
+  // (el botón del Topbar se oculta en ese rango para no confundirlos).
+  const logo = enRail ? (
+    <button
+      type="button"
+      ref={logoRef}
+      className={`${css.logoArea} ${css.logoBtn}`}
+      onClick={onAlternar}
+      aria-expanded={abierto}
+      aria-controls={ID_SIDEBAR}
+      aria-label={abierto ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
+      title={abierto ? 'Cerrar menú' : 'Menú'}
+    >
+      {marca}
+    </button>
+  ) : (
+    <div className={css.logoArea}>{marca}</div>
+  );
+
+  return (
+    <aside
+      id={ID_SIDEBAR}
+      ref={asideRef}
+      className={css.sidebar}
+      data-abierto={abierto ? 'true' : 'false'}
+      onKeyDown={controlarTab}
+    >
+      {logo}
+
+      {/* En el rail de tablet, con el drawer cerrado, la navegación es solo
+          decorativa (un lado negro): `inert` la saca del orden de Tab, anula
+          los clics y la saca del árbol de accesibilidad. Se reactiva al
+          desplegar el panel con el ícono de la empresa. */}
+      <nav
+        className={css.nav}
+        aria-label="Navegación principal"
+        inert={enRail && !abierto}
+      >
         {navFiltrado.map((item, i) => {
           if (item.section) {
             return (
@@ -81,25 +183,33 @@ export function Sidebar() {
               </div>
             );
           }
-          const active = pathname === item.to;
+          const activo = pathname === item.to;
+          const etiqueta =
+            item.labelSinAdmin && !esAdmin ? item.labelSinAdmin : item.label!;
           return (
-            <div
+            <button
               key={i}
-              onClick={() => navigate(item.to!)}
-              className={`${css.navItem} ${active ? css.navItemActive : ''}`}
+              type="button"
+              onClick={() => {
+                navigate(item.to!);
+                // Solo cierra (y devuelve el foco) si el drawer estaba desplegado
+                if (abierto) onCerrar?.();
+              }}
+              className={`${css.navItem} ${activo ? css.navItemActive : ''}`}
+              aria-current={activo ? 'page' : undefined}
+              title={etiqueta}
             >
               <i className={`ti ${item.icon} ${css.navIcon}`} aria-hidden="true" />
-              {item.labelSinAdmin && !usuario?.roles?.includes('Administrador') ? item.labelSinAdmin : item.label}
-            </div>
+              <span className={css.navLabel}>{etiqueta}</span>
+            </button>
           );
         })}
       </nav>
 
-      {}
       <div className={css.userArea}>
         <div className={css.userInner}>
           <div className={css.avatar}>{initials}</div>
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className={css.userInfo}>
             <div className={css.userName}>
               {usuario?.nombre} {usuario?.apellido}
             </div>

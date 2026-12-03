@@ -1,4 +1,17 @@
 import type React from 'react';
+// Clases complementarias para lo que un objeto de estilos inline no puede hacer:
+// responder a media queries (áreas táctiles en tablet/móvil).
+import uiCss from './ui.module.css';
+
+/**
+ * Clases CSS complementarias de la librería de UI.
+ * Se aplican junto a los estilos inline (className + style) únicamente donde
+ * se necesita comportamiento responsivo que los objetos JS no pueden expresar.
+ */
+export const UI_CLS = {
+  /** Aumenta el área táctil a 44px solo en tablet/móvil (sin tocar escritorio). */
+  btnTouch: uiCss.btnTouch,
+} as const;
 
 // ─── Brand palette ──────────────────────────────────────────────────────────
 export const BRAND = {
@@ -62,11 +75,14 @@ export const RADIUS = {
 // ─── Shared style tokens (S) ─────────────────────────────────────────────────
 export const S = {
   // Containers
+  // padding: se resuelve con la variable CSS --card-pad (definida en index.css
+  // con media queries), que sí responde al ancho de pantalla; el valor por
+  // defecto del var() mantiene el comportamiento actual en escritorio.
   card: {
     background:   BRAND.white,
     borderRadius: RADIUS.lg,
     border:       `1px solid ${BRAND.gray200}`,
-    padding:      SPACE[6],
+    padding:      'var(--card-pad, 24px)',
     marginBottom: SPACE[5],
   } as React.CSSProperties,
 
@@ -100,6 +116,11 @@ export const S = {
     justifyContent:'space-between',
     marginBottom:  SPACE[6],
     gap:           SPACE[4],
+    // En pantallas estrechas título y acciones se reorganizan en dos filas
+    // en vez de desbordarse (flex-wrap sí puede expresarse inline; lo que los
+    // objetos JS no pueden es reaccionar a media queries, eso vive en CSS).
+    flexWrap:      'wrap' as const,
+    rowGap:        SPACE[3],
   } as React.CSSProperties,
 
   // Section titles inside cards
@@ -317,6 +338,9 @@ export function badgeStyle(color: BadgeColor = 'gray'): React.CSSProperties {
     background:   bg,
     color:        text,
     border:       `1px solid ${border}`,
-    whiteSpace:   'nowrap',
+    // Se permite ajustar el contenido cuando el espacio aprieta (antes era
+    // nowrap y el texto se salía del pill en contenedores estrechos).
+    whiteSpace:   'normal' as const,
+    overflowWrap: 'anywhere' as const,
   };
 }

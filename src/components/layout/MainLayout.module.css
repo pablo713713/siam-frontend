@@ -1,9 +1,28 @@
 .shell {
   display: flex;
-  height: 100vh;
+  height: 100vh;   /* fallback para navegadores sin dvh */
+  height: 100dvh;  /* evita el salto por la barra de URL móvil/tablet */
+  /* Única fuente de verdad del ancho de la navegación en cada rango.
+     La consume el Sidebar (width) y el panel inferior de Búsqueda (left),
+     así el panel deja de depender de un 220px escrito a mano. */
+  --sidebar-w: 220px;
   font-family: 'Barlow', 'Helvetica Neue', Arial, sans-serif;
   background: #F6F6F6;
   overflow: hidden;
+}
+
+/* Tablet grande (1024–1199): navegación en rail compacto de 64px */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .shell {
+    --sidebar-w: 64px;
+  }
+}
+
+/* Tablet vertical y móvil (≤1023): la navegación sale del flujo (drawer) */
+@media (max-width: 1023px) {
+  .shell {
+    --sidebar-w: 0px;
+  }
 }
 
 .content {
@@ -16,6 +35,39 @@
 
 .main {
   flex: 1;
+  /* <main> sigue siendo el ÚNICO contenedor de scroll vertical: aquí se apoya
+     la restauración de scroll por ruta de PantallasVivas (App.tsx). */
   overflow-y: auto;
   padding: 24px;
+}
+
+/* Tablet vertical y móvil: menos padding para ganar ancho de contenido */
+@media (max-width: 1023px) {
+  .main {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 767px) {
+  .main {
+    padding: 12px;
+  }
+}
+
+/* Fondo modal del drawer. Se monta solo con el menú abierto y, al ser
+   position: fixed, no participa en el layout flex del shell. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 690;
+  padding: 0;
+  border: 0;
+  background: rgba(17, 17, 17, 0.55);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop {
+    transition: none;
+  }
 }

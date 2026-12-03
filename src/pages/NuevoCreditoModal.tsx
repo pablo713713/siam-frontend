@@ -5,6 +5,7 @@ import type { ClienteCredito, Producto } from '../types';
 import { anchoGuardado, guardarAncho, imprimirBoletaCredito, type AnchoTicket } from '../utils/boletaCredito';
 import { precioBaseBs, useDolarParalelo } from '../utils/precios';
 import { PrecioEnteroInput } from '../components/ui/PrecioEnteroInput';
+import { UI_CLS } from '../components/ui/tokens';
 
 const COD_SUC_MOTORZONE = '00011';
 const PLAZO_DEFAULT = 4;
@@ -201,12 +202,14 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 10, width: 720, maxWidth: '95vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 12px 40px rgba(0,0,0,0.25)' }}>
-        <div style={{ padding: '18px 22px', borderBottom: '1px solid #eee', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 600, display: 'flex', overflowY: 'auto', padding: 16 }}>
+      <div style={{ background: '#fff', borderRadius: 10, width: 720, maxWidth: '95vw', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', margin: 'auto', boxShadow: '0 12px 40px rgba(0,0,0,0.25)' }}>
+        <div style={{ padding: '18px 22px', borderBottom: '1px solid #eee', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#fff', zIndex: 1 }}>
           <h2 style={{ fontSize: 16, fontWeight: 800, color: '#111' }}>Nueva venta a crédito</h2>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: '#777' }}>
-            <i className="ti ti-x" />
+          <button onClick={onClose} aria-label="Cerrar"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: '#777',
+              width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 6 }}>
+            <i className="ti ti-x" aria-hidden="true" />
           </button>
         </div>
 
@@ -278,8 +281,8 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
                 {productoResults.map((p) => (
                   <div key={p.idFab} style={{ padding: '10px 12px', borderBottom: '1px solid #f5f5f5', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.descPro}</div>
-                      <div style={{ fontSize: 11, color: '#888' }}>{p.codFab} · Mayor {precioBaseBs(p, tipoCambio) ? `Bs ${precioBaseBs(p, tipoCambio)}` : '—'}</div>
+                      <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.codFab}</div>
+                      <div style={{ fontSize: 11, color: '#888', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.descPro} · Mayor {precioBaseBs(p, tipoCambio) ? `Bs ${precioBaseBs(p, tipoCambio)}` : '—'}</div>
                     </div>
                     <button onClick={() => agregarAlCarrito(p)} disabled={!p.idFab || precioBaseBs(p, tipoCambio) <= 0}
                       style={{ background: '#d72626', color: '#fff', border: 'none', borderRadius: 5, padding: '6px 10px', fontSize: 12, cursor: 'pointer' }}>
@@ -308,7 +311,8 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
                   {carrito.map((item) => (
                     <tr key={item.idFab}>
                       <td>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>{item.descPro}</div>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>{item.codFab}</div>
+                        <div style={{ fontSize: 11, color: '#888', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.descPro}</div>
                         <div style={{ fontSize: 10, color: item.cantidad > item.stockMotorZone ? '#D72626' : '#888' }}>
                           MZ: {item.stockMotorZone} · Total: {item.totalStock}
                           {item.cantidad > item.stockMotorZone && ' · falta en MOTOR ZONE (requiere traspaso)'}
@@ -366,7 +370,7 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
                 </div>
               )}
             </div>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <label style={{ fontSize: 11, color: '#666', display: 'flex', alignItems: 'center', gap: 4 }}>
                 Boleta
                 <select
@@ -379,8 +383,8 @@ export function NuevoCreditoModal({ clientesHabilitados, onClose, onCreated }: P
                   <option value={58}>58 mm</option>
                 </select>
               </label>
-              <button onClick={onClose} disabled={loading} style={{ border: '1px solid #ddd', background: '#fff', borderRadius: 6, padding: '10px 16px', fontSize: 13, cursor: 'pointer' }}>Cancelar</button>
-              <button onClick={crearCredito} disabled={loading || !carrito.length || !clienteSel || excedeLimite || !tipoCambio || bajoMinimo.length > 0} className={css.payButton}>
+              <button onClick={onClose} disabled={loading} className={UI_CLS.btnTouch} style={{ border: '1px solid #ddd', background: '#fff', borderRadius: 6, padding: '10px 16px', fontSize: 13, cursor: 'pointer' }}>Cancelar</button>
+              <button onClick={crearCredito} disabled={loading || !carrito.length || !clienteSel || excedeLimite || !tipoCambio || bajoMinimo.length > 0} className={`${css.payButton} ${UI_CLS.btnTouch}`}>
                 {loading ? 'Registrando…' : 'Registrar crédito'}
               </button>
             </div>

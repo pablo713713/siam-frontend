@@ -1,0 +1,99 @@
+/* ─── Modal reutilizable ─────────────────────────────────────────────────────
+   Capa modal compartida (z-index 600, ver escala en el informe de Fase 2).
+   El ancho lo sigue aportando el prop `ancho` (inline); aquí vive lo que los
+   estilos inline no pueden expresar: alturas con dvh, scroll interno y
+   objetivos táctiles. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 600;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  /* Separación vertical responsive; el panel usa esta misma variable para
+     limitar su altura (fallback vh + dvh). */
+  --modal-pad-v: 5vh;
+  --modal-pad-h: 16px;
+  padding: var(--modal-pad-v) var(--modal-pad-h);
+  overflow-y: auto;
+  overscroll-behavior: contain;   /* el rueda no encadena al scroll de fondo */
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  /* Nunca supera la ventana visible: primero vh (fallback), luego dvh. */
+  max-height: calc(100vh - 2 * var(--modal-pad-v));
+  max-height: calc(100dvh - 2 * var(--modal-pad-v));
+  overflow: hidden;               /* el scroll vive en .body, no en el panel */
+}
+
+/* Cabecera siempre visible (no se recorta al hacer scroll del contenido) */
+.header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: var(--card-pad) var(--card-pad) 0;
+}
+
+/* Único contenedor con scroll vertical dentro del modal */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--card-pad) var(--card-pad);
+}
+
+.closeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;                    /* área táctil mínima */
+  height: 44px;
+  flex-shrink: 0;
+  margin: -8px -10px -8px 0;      /* compensa el exceso de alto en la cabecera */
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: #666666;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.closeBtn:hover {
+  color: #111111;
+  background: #f0f0f0;
+}
+
+.closeBtn:focus-visible {
+  outline: 2px solid #d72626;
+  outline-offset: -2px;
+}
+
+@media (max-width: 767px) {
+  .overlay {
+    --modal-pad-v: 12px;
+    --modal-pad-h: 12px;
+  }
+}
+
+@media (max-width: 1023px) {
+  /* Objetivos táctiles para cualquier botón que los consumidores rendericen
+     dentro del cuerpo del modal (btnStyle no fija min-height, así que esta
+     regla no choca con los estilos inline). */
+  .body button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay {
+    transition: none;
+  }
+}

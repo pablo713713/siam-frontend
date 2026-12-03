@@ -1,9 +1,10 @@
 import { avisarStockCambiado } from '../utils/eventosStock';
 import { useRef, useState } from 'react';
 import api from '../api/axios';
-import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
+import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import type { VendedorFirma } from '../types';
 import { CambioProducto, type ItemLleva } from '../components/devoluciones/CambioProducto';
+import { TableWrap } from '../components/ui/TableWrap';
 
 type TipoDocumento = 'VENTA' | 'CREDITO';
 
@@ -73,13 +74,16 @@ function detectarTipo(cod: string): TipoDocumento | null {
   return null;
 }
 
+// Overlay con scroll propio: el modal se centra con margin:auto (patrón que
+// no recorta el borde superior cuando el contenido supera la ventana).
 const overlayStyle: React.CSSProperties = {
   position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-  display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px',
+  display: 'flex', zIndex: 600, padding: 16, overflowY: 'auto',
 };
 
 const modalStyle: React.CSSProperties = {
   background: BRAND.white, borderRadius: 12, padding: '28px 32px', maxWidth: 440, width: '100%',
+  margin: 'auto', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto',
   boxShadow: '0 8px 40px rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', gap: 20,
 };
 
@@ -346,14 +350,15 @@ export function Devoluciones() {
   return(
     <div>
       {showConfirm &&(
-        <div style={overlayStyle} onClick={() => !procesando && setShowConfirm(false)}>
+        <div style={overlayStyle} onClick={() => !procesando && setShowConfirm(false)}
+          role="dialog" aria-modal="true" aria-labelledby="dev-confirm-titulo">
           <div style={modalStyle} onClick={e => e.stopPropagation()}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                 <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#ffeaea', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <i className="ti ti-arrow-back-up" style={{ color: BRAND.red, fontSize: 20 }} />
                 </div>
-                <div style={{ fontSize: 17, fontWeight: 800, color: BRAND.black }}>
+                <div id="dev-confirm-titulo" style={{ fontSize: 17, fontWeight: 800, color: BRAND.black }}>
                   {lleva.length ? 'Confirmar cambio de producto' : 'Confirmar devolución'}
                 </div>
               </div>
@@ -424,9 +429,9 @@ export function Devoluciones() {
                   value={passwordVendedor} disabled={procesando}
                   onChange={(e) => setPasswordVendedor(e.target.value)} />
               </div>
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-                <button type="button" style={btnStyle('secondary')} onClick={() => setShowConfirm(false)} disabled={procesando}>Cancelar</button>
-                <button type="submit" style={btnStyle('primary')} disabled={procesando || !codVendedor || !passwordVendedor}>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                <button type="button" style={btnStyle('secondary')} className={UI_CLS.btnTouch} onClick={() => setShowConfirm(false)} disabled={procesando}>Cancelar</button>
+                <button type="submit" style={btnStyle('primary')} className={UI_CLS.btnTouch} disabled={procesando || !codVendedor || !passwordVendedor}>
                   <i className="ti ti-signature" /> {procesando ? 'Firmando…' : 'Firmar y devolver'}
                 </button>
               </div>
@@ -445,7 +450,7 @@ export function Devoluciones() {
               <div style={{ fontSize: 18, fontWeight: 800, color: BRAND.black, marginBottom: 6 }}>Devolución realizada</div>
               <div style={{ fontSize: 14, color: BRAND.gray600, lineHeight: 1.6 }}>{exitoMsg}</div>
             </div>
-            <button style={{ ...btnStyle('primary'), width: '100%', justifyContent: 'center' }} onClick={() => setShowExito(false)}>
+            <button className={UI_CLS.btnTouch} style={{ ...btnStyle('primary'), width: '100%', justifyContent: 'center' }} onClick={() => setShowExito(false)}>
               Aceptar
             </button>
           </div>
@@ -461,7 +466,7 @@ export function Devoluciones() {
         <div style={{ flex: 1, minWidth: 220 }}>
           <label style={S.label}>Código de Venta o Crédito</label>
           <input
-            style={{ ...S.input, fontFamily: 'monospace', letterSpacing: 0.5 }}
+            style={S.input}
             placeholder="Ej: 00000012026012 (venta) o 1010120260001 (crédito)"
             value={codInput}
             onChange={e => { setCodInput(e.target.value); buscarDocumento(e.target.value); }}
@@ -473,7 +478,7 @@ export function Devoluciones() {
           </span>
         )}
         {doc && (
-          <button style={btnStyle('secondary')} onClick={limpiar}>
+          <button className={UI_CLS.btnTouch} style={btnStyle('secondary')} onClick={limpiar}>
             <i className="ti ti-x" /> Limpiar
           </button>
         )}
@@ -542,7 +547,7 @@ export function Devoluciones() {
                 <i className="ti ti-history" style={{ color: BRAND.red, fontSize: 15 }} />
                 Devoluciones registradas ({doc.devoluciones.length})
               </div>
-              <div style={{ overflowX: 'auto' }}>
+              <TableWrap etiqueta="Devoluciones registradas">
                 <table style={S.table}>
                   <thead>
                     <tr>
@@ -573,7 +578,7 @@ export function Devoluciones() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableWrap>
             </div>
           )}
 
@@ -599,7 +604,7 @@ export function Devoluciones() {
                   Ingresa la cantidad a devolver de cada producto. Deja en 0 los que no se devuelven.
                 </div>
 
-                <div style={{ overflowX: 'auto' }}>
+                <TableWrap etiqueta="Productos a devolver">
                   <table style={S.table}>
                     <thead>
                       <tr>
@@ -615,9 +620,9 @@ export function Devoluciones() {
                         return (
                           <tr key={it.idFab} style={{ background: activo ? '#e6f9ee' : i % 2 === 0 ? BRAND.white : BRAND.gray50, transition: 'background 0.15s' }}>
                             <td style={S.td}>
-                              <div style={{ fontWeight: 600, fontSize: 13 }}>{it.descPro}</div>
+                              <div>{it.descPro}</div>
                             </td>
-                            <td style={{ ...S.td, fontFamily: 'monospace', fontSize: 12, color: BRAND.gray600 }}>{it.codFab}</td>
+                            <td style={{ ...S.td, fontFamily: 'monospace', fontSize: 12, color: BRAND.black, fontWeight: 600 }}>{it.codFab}</td>
                             <td style={{ ...S.td, textAlign: 'center' as const }}>
                               <span style={badgeStyle('gray')}>{it.cantidadDisponible}</span>
                             </td>
@@ -625,6 +630,7 @@ export function Devoluciones() {
                             <td style={{ ...S.td, textAlign: 'center' as const }}>
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                                 <button
+                                  className={UI_CLS.btnTouch}
                                   onClick={() => setCantidad(it.idFab, it.cantidadDevolver - 1)}
                                   disabled={it.cantidadDevolver <= 0}
                                   style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${BRAND.gray200}`, background: BRAND.white, cursor: 'pointer', fontWeight: 700, fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', color: it.cantidadDevolver <= 0 ? BRAND.gray400 : BRAND.black }}
@@ -640,6 +646,7 @@ export function Devoluciones() {
                                   style={{ width: 52, textAlign: 'center' as const, padding: '5px 4px', border: `1px solid ${activo ? '#1a7a40' : BRAND.gray200}`, borderRadius: 6, fontSize: 13, fontWeight: 700, color: activo ? '#1a7a40' : BRAND.black, background: BRAND.white, outline: 'none', fontFamily: 'inherit' }}
                                 />
                                 <button
+                                  className={UI_CLS.btnTouch}
                                   onClick={() => setCantidad(it.idFab, it.cantidadDevolver + 1)}
                                   disabled={it.cantidadDevolver >= it.cantidadDisponible}
                                   style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${BRAND.gray200}`, background: BRAND.white, cursor: 'pointer', fontWeight: 700, fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', color: it.cantidadDevolver >= it.cantidadDisponible ? BRAND.gray400 : BRAND.black }}
@@ -656,7 +663,7 @@ export function Devoluciones() {
                       })}
                     </tbody>
                   </table>
-                </div>
+                </TableWrap>
               </div>
 
               <div style={S.card}>
@@ -693,8 +700,8 @@ export function Devoluciones() {
                   />
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <button style={btnStyle('primary')} onClick={abrirConfirm} disabled={procesando || itemsSeleccionados.length === 0 || llevaInvalido}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <button className={UI_CLS.btnTouch} style={btnStyle('primary')} onClick={abrirConfirm} disabled={procesando || itemsSeleccionados.length === 0 || llevaInvalido}>
                     <i className={`ti ${procesando ? 'ti-loader-2' : lleva.length ? 'ti-arrows-exchange' : 'ti-arrow-back-up'}`} />
                     {procesando ? 'Procesando…' : lleva.length ? 'Registrar cambio' : 'Registrar devolución'}
                   </button>

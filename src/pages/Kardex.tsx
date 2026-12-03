@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import api from '../api/axios';
 import { DocumentoKardexModal, type TipoDocumentoKardex } from '../components/kardex/DocumentoKardexModal';
-import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
+import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
+import { TableWrap } from '../components/ui/TableWrap';
 import type { Almacen, Producto, AdvancedSearchParams } from '../types';
 import css from './Kardex.module.css';
 
@@ -248,9 +249,9 @@ export function Kardex() {
                       background: productoSel?.id === p.id ? '#f3f8ff' : 'transparent',
                     }}
                   >
-                    <div style={{ fontWeight: 600, fontSize: 13, color: BRAND.black }}>{p.descPro}</div>
+                    <div style={{ fontWeight: 600, fontSize: 13, color: BRAND.black }}>{p.codFab ?? '—'}</div>
                     <div style={{ fontSize: 11, color: BRAND.gray600 }}>
-                      {p.codFab ?? '—'} · {p.marca ?? '—'}{p.codPro ? ` · ${p.codPro}` : ''}
+                      {p.descPro ?? '—'} · {p.marca ?? '—'}{p.codPro ? ` · ${p.codPro}` : ''}
                     </div>
                   </button>
                 ))}
@@ -267,7 +268,7 @@ export function Kardex() {
           </div>
           <div className={css.filterActions}>
             {(q || codigo) && (
-              <button style={btnStyle('ghost')} onClick={clear}>
+              <button className={UI_CLS.btnTouch} style={btnStyle('ghost')} onClick={clear}>
                 <i className="ti ti-x" aria-hidden="true" /> Limpiar
               </button>
             )}
@@ -320,9 +321,9 @@ export function Kardex() {
                       className={css.tableRow}
                     >
                       <td style={{ ...S.td, fontSize: 12, color: BRAND.gray600 }}>{p.codPro ?? '—'}</td>
-                      <td style={{ ...S.td, fontSize: 12 }}>{p.codFab ?? '—'}</td>
+                      <td style={{ ...S.td, fontSize: 12, fontWeight: 600 }}>{p.codFab ?? '—'}</td>
                       <td style={S.td}>{p.marca ?? '—'}</td>
-                      <td style={{ ...S.td, fontWeight: 600, maxWidth: 320 }}>{p.descPro}</td>
+                      <td style={{ ...S.td, maxWidth: 320 }}>{p.descPro}</td>
                       <td style={S.td}>
                         <span style={badgeStyle(p.estado === 'A' ? 'green' : 'red')}>
                           {p.estado === 'A' ? 'Activo' : p.estado ?? '—'}
@@ -342,7 +343,7 @@ export function Kardex() {
         <>
           {errorAlmacenes && <div style={S.errorBanner} role="alert">{errorAlmacenes}</div>}
           <div style={{ marginBottom: 16 }}>
-            <button style={btnStyle()} onClick={cerrarKardex}>
+            <button className={UI_CLS.btnTouch} style={btnStyle()} onClick={cerrarKardex}>
               <i className="ti ti-arrow-left" aria-hidden="true" />
               Volver a la busqueda
             </button>
@@ -351,7 +352,7 @@ export function Kardex() {
           {}
           <div style={S.card}>
             <div style={{
-              display: 'grid', gridTemplateColumns: '1fr 1fr',
+              display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
               gap: 16, alignItems: 'start',
             }}>
               {}
@@ -365,6 +366,7 @@ export function Kardex() {
                     {PERIODOS.map((p) => (
                       <button
                         key={p.label}
+                        className={UI_CLS.btnTouch}
                         onClick={() => seleccionarPeriodo(p)}
                         style={{
                           padding: '6px 14px', borderRadius: 6, fontSize: 12, fontWeight: 600,
@@ -378,7 +380,7 @@ export function Kardex() {
                       </button>
                     ))}
                   </div>
-                  <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <label style={{ ...S.label, marginBottom: 0 }}>Fecha personalizada:</label>
                     <input
                       type="date"
@@ -400,6 +402,7 @@ export function Kardex() {
                     {almacenes.map((a) => (
                       <button
                         key={a.codSuc}
+                        className={UI_CLS.btnTouch}
                         onClick={() => seleccionarAlmacen(a.codSuc)}
                         style={{
                           padding: '6px 14px', borderRadius: 6, fontSize: 12, fontWeight: 600,
@@ -479,7 +482,7 @@ export function Kardex() {
             )}
 
             {!loadingKardex && movimientos.length > 0 && (
-              <div style={{ overflowX: 'auto' }}>
+              <TableWrap etiqueta="Movimientos del kardex">
                 <table style={S.table}>
                   <thead>
                     <tr>
@@ -536,7 +539,7 @@ export function Kardex() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableWrap>
             )}
           </div>
         </>

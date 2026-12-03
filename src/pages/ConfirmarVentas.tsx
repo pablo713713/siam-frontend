@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from '../api/axios';
-import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
+import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
+import { TableWrap } from '../components/ui/TableWrap';
+import { Pagination } from '../components/ui/Pagination';
 import {
   Calendario,
   fmtDate,
@@ -165,10 +167,10 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
 
   return (
     <>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 200 }} />
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 600 }} />
       <div style={{
         position: 'fixed', right: 0, top: 0, bottom: 0, width: 560, maxWidth: '95vw',
-        background: BRAND.white, zIndex: 201, display: 'flex', flexDirection: 'column',
+        background: BRAND.white, zIndex: 601, display: 'flex', flexDirection: 'column',
         boxShadow: '-4px 0 32px rgba(0,0,0,0.18)',
       }}>
         <div style={{ padding: '20px 24px', borderBottom: `1px solid ${BRAND.gray200}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
@@ -176,8 +178,11 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
             <div style={{ fontSize: 11, color: BRAND.gray600, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>Confirmar Venta</div>
             <div style={{ fontSize: 17, fontWeight: 800, color: BRAND.black, fontFamily: 'monospace' }}>{codVenta}</div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: BRAND.gray600 }}>
-            <i className="ti ti-x" style={{ fontSize: 20 }} />
+          <button onClick={onClose} aria-label="Cerrar detalle"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: BRAND.gray600,
+              width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              borderRadius: 6, flexShrink: 0 }}>
+            <i className="ti ti-x" style={{ fontSize: 20 }} aria-hidden="true" />
           </button>
         </div>
 
@@ -231,7 +236,7 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
                 <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.gray600, letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: 10 }}>
                   Productos ({detalle.items.length})
                 </div>
-                <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, overflow: 'hidden' }}>
+                <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, overflowX: 'auto' }}>
                   <table style={S.table}>
                     <thead>
                       <tr>
@@ -248,8 +253,8 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
                         return (
                           <tr key={`${it.idFab}-${i}`} style={{ background: i % 2 === 0 ? BRAND.white : BRAND.gray50 }}>
                             <td style={S.td}>
-                              <div style={{ fontWeight: 600, fontSize: 13 }}>{it.descPro}</div>
-                              <div style={{ fontSize: 11, color: BRAND.gray600, fontFamily: 'monospace' }}>{it.codFab}</div>
+                              <div style={{ fontWeight: 600, fontSize: 13, fontFamily: 'monospace' }}>{it.codFab}</div>
+                              <div style={{ fontSize: 11, color: BRAND.gray600 }}>{it.descPro}</div>
                             </td>
                             <td style={{ ...S.td, textAlign: 'center' as const }}>{it.cantidad}</td>
                             <td style={{ ...S.td, textAlign: 'right' as const, color: BRAND.gray600 }}>{fmtMoney(Number(it.precioVenta))}</td>
@@ -288,7 +293,7 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 16, padding: '14px 16px', background: BRAND.black, borderRadius: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 16, flexWrap: 'wrap', padding: '14px 16px', background: BRAND.black, borderRadius: 8 }}>
                 <span style={{ color: BRAND.gray400, fontSize: 13, fontWeight: 600 }}>TOTAL</span>
                 <span style={{ color: BRAND.white, fontSize: 22, fontWeight: 800 }}>{fmtMoney(totalEditado)}</span>
               </div>
@@ -301,7 +306,7 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
 
               {detalle.estado === 'P' && !error && (
                 <div style={{ marginTop: 20 }}>
-                  <button onClick={confirmar} disabled={confirmando} style={{ ...btnStyle('primary'), width: '100%', justifyContent: 'center' }}>
+                  <button onClick={confirmar} disabled={confirmando} className={UI_CLS.btnTouch} style={{ ...btnStyle('primary'), width: '100%', justifyContent: 'center' }}>
                     <i className={`ti ${confirmando ? 'ti-loader-2' : 'ti-check'}`} />
                     {confirmando ? 'Confirmando…' : 'Confirmar venta'}
                   </button>
@@ -410,13 +415,10 @@ export function ConfirmarVenta() {
       {!loading && ventas.length > 0 && (
         <div style={{ display: 'flex', gap: 16, marginBottom: 20, flexWrap: 'wrap' }}>
           {[
-            { label: 'Ventas pendientes', value: String(ventas.length), icon: 'ti-clock', color: '#e67e00' },
-            { label: 'Monto pendiente', value: fmtMoney(totalPendiente), icon: 'ti-cash', color: '#185fa5' },
+            { label: 'Ventas pendientes', value: String(ventas.length) },
+            { label: 'Monto pendiente', value: fmtMoney(totalPendiente) },
           ].map(stat => (
             <div key={stat.label} style={{ background: BRAND.white, border: `1px solid ${BRAND.gray200}`, borderRadius: 10, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '1 1 220px' }}>
-              <div style={{ width: 40, height: 40, borderRadius: 10, background: BRAND.gray50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <i className={`ti ${stat.icon}`} style={{ fontSize: 20, color: stat.color }} />
-              </div>
               <div>
                 <div style={{ fontSize: 11, color: BRAND.gray600, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase' }}>{stat.label}</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: BRAND.black }}>{stat.value}</div>
@@ -443,7 +445,7 @@ export function ConfirmarVenta() {
               <span aria-hidden="true" style={{ width: 14, height: 14, borderRadius: 3, background: AMARILLO_QR, border: '1px solid #e8c95a', flexShrink: 0 }} />
               <span><strong style={{ color: '#6b5200' }}>Amarillo: pagado por QR.</strong> El cliente ya pagó a la cuenta QR indicada; no se cobra en efectivo.</span>
             </div>
-            <div style={{ overflowX: 'auto' }}>
+            <TableWrap etiqueta="Ventas pendientes">
               <table style={S.table}>
                 <thead>
                   <tr>
@@ -482,14 +484,16 @@ export function ConfirmarVenta() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
 
-            {meta && meta.totalPages > 1 && (
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 20 }}>
-                <button style={btnStyle()} disabled={page <= 1} onClick={() => cargar(page - 1)}><i className="ti ti-chevron-left" /> Anterior</button>
-                <span style={{ fontSize: 13, color: BRAND.gray600 }}>Página {meta.page} de {meta.totalPages} — {meta.total} ventas pendientes</span>
-                <button style={btnStyle()} disabled={page >= meta.totalPages} onClick={() => cargar(page + 1)}>Siguiente <i className="ti ti-chevron-right" /></button>
-              </div>
+            {meta && (
+              <Pagination
+                page={page}
+                totalPages={meta.totalPages}
+                total={meta.total}
+                onPage={(p) => void cargar(p)}
+                etiqueta="ventas pendientes"
+              />
             )}
           </>
         )}

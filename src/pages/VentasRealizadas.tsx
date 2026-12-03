@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import api from '../api/axios';
-import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
+import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
+import { TableWrap } from '../components/ui/TableWrap';
+import { Pagination } from '../components/ui/Pagination';
 
 export interface VentaResumen {
   codVenta: string;
@@ -182,7 +184,12 @@ export function Calendario({ desde, hasta, onChange, onClose }: CalendarioProps)
         position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 300,
         background: BRAND.white, border: `1px solid ${BRAND.gray200}`,
         borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,0.15)',
-        display: 'flex', minWidth: 520,
+        display: 'flex',
+        // En móvil el panel no debe ser más ancho que la pantalla (el contenido
+        // fijo mide ~440px): se limita el ancho y el panel hace scroll interno
+        // en vez de desbordar la página. En escritorio/tablet mantiene 520px.
+        width: 'min(520px, calc(100vw - 80px))',
+        overflowX: 'auto',
       }}
     >
       {/* Presets */}
@@ -333,10 +340,10 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
 
   return (
     <>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 200 }} />
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 600 }} />
       <div style={{
         position: 'fixed', right: 0, top: 0, bottom: 0, width: 520, maxWidth: '95vw',
-        background: BRAND.white, zIndex: 201, display: 'flex', flexDirection: 'column',
+        background: BRAND.white, zIndex: 601, display: 'flex', flexDirection: 'column',
         boxShadow: '-4px 0 32px rgba(0,0,0,0.18)',
       }}>
         <div style={{ padding: '20px 24px', borderBottom: `1px solid ${BRAND.gray200}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
@@ -344,8 +351,11 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
             <div style={{ fontSize: 11, color: BRAND.gray600, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>Detalle de Venta</div>
             <div style={{ fontSize: 17, fontWeight: 800, color: BRAND.black, fontFamily: 'monospace' }}>{codVenta}</div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: BRAND.gray600 }}>
-            <i className="ti ti-x" style={{ fontSize: 20 }} />
+          <button onClick={onClose} aria-label="Cerrar detalle"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: BRAND.gray600,
+              width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              borderRadius: 6, flexShrink: 0 }}>
+            <i className="ti ti-x" style={{ fontSize: 20 }} aria-hidden="true" />
           </button>
         </div>
 
@@ -384,7 +394,7 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
                 <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.gray600, letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: 10 }}>
                   Productos ({detalle.items.length})
                 </div>
-                <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, overflow: 'hidden' }}>
+                <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, overflowX: 'auto' }}>
                   <table style={S.table}>
                     <thead>
                       <tr>
@@ -407,13 +417,13 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
                             }}
                           >
                             <td style={S.td}>
-                              <div style={{ fontWeight: 600, fontSize: 13 }}>
+                              <div style={{ fontWeight: 600, fontSize: 13, fontFamily: 'monospace' }}>{it.codFab}</div>
+                              <div style={{ fontSize: 11, color: BRAND.gray600 }}>
                                 {it.descPro}
                                 {esTotalmenteDevuelto && (
                                   <span style={{ ...badgeStyle('red'), marginLeft: 6, fontSize: 10 }}>Totalmente Devuelto</span>
                                 )}
                               </div>
-                              <div style={{ fontSize: 11, color: BRAND.gray600, fontFamily: 'monospace' }}>{it.codFab}</div>
                             </td>
 
                             <td style={{ ...S.td, textAlign: 'center' as const }}>
@@ -483,7 +493,7 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
 
               {detalle.estado !== 'A' && (
                 <div style={{ marginTop: 20 }}>
-                  <button onClick={anular} disabled={anulando} style={btnStyle('danger')}>
+                  <button onClick={anular} disabled={anulando} className={UI_CLS.btnTouch} style={btnStyle('danger')}>
                     <i className={`ti ${anulando ? 'ti-loader-2' : 'ti-ban'}`} />
                     {anulando ? 'Anulando…' : 'Anular venta'}
                   </button>
@@ -592,7 +602,7 @@ export function VentasRealizadas() {
         )}
 
         {(desde || hasta) && (
-          <button style={btnStyle('secondary')} onClick={limpiar}>
+          <button className={UI_CLS.btnTouch} style={btnStyle('secondary')} onClick={limpiar}>
             <i className="ti ti-x" /> Limpiar
           </button>
         )}
@@ -608,17 +618,14 @@ export function VentasRealizadas() {
       {!loading && ventas.length > 0 && (
         <div style={{ display: 'flex', gap: 16, marginBottom: 20, flexWrap: 'wrap' }}>
           {[
-            { label: 'Total facturado', value: fmtMoney(totalVentas), icon: 'ti-cash', color: '#1a7a40' },
-            { label: 'Ventas realizadas', value: String(ventasActivas), icon: 'ti-receipt', color: '#185fa5' },
-            { label: 'Anuladas', value: String(ventas.length - ventasActivas), icon: 'ti-ban', color: BRAND.red },
+            { label: 'Total facturado', value: fmtMoney(totalVentas) },
+            { label: 'Ventas realizadas', value: String(ventasActivas) },
+            { label: 'Anuladas', value: String(ventas.length - ventasActivas) },
           ].map(stat => (
             <div key={stat.label} style={{
               background: BRAND.white, border: `1px solid ${BRAND.gray200}`, borderRadius: 10,
               padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '1 1 180px',
             }}>
-              <div style={{ width: 40, height: 40, borderRadius: 10, background: BRAND.gray50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <i className={`ti ${stat.icon}`} style={{ fontSize: 20, color: stat.color }} />
-              </div>
               <div>
                 <div style={{ fontSize: 11, color: BRAND.gray600, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase' }}>{stat.label}</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: BRAND.black }}>{stat.value}</div>
@@ -641,7 +648,7 @@ export function VentasRealizadas() {
 
         {!loading && ventas.length > 0 && (
           <>
-            <div style={{ overflowX: 'auto' }}>
+            <TableWrap etiqueta="Ventas realizadas">
               <table style={S.table}>
                 <thead>
                   <tr>
@@ -680,20 +687,16 @@ export function VentasRealizadas() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
 
-            {meta && meta.totalPages > 1 && (
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 20 }}>
-                <button style={btnStyle()} disabled={page <= 1} onClick={() => cargar(page - 1)}>
-                  <i className="ti ti-chevron-left" /> Anterior
-                </button>
-                <span style={{ fontSize: 13, color: BRAND.gray600 }}>
-                  Página {meta.page} de {meta.totalPages} — {meta.total} ventas
-                </span>
-                <button style={btnStyle()} disabled={page >= meta.totalPages} onClick={() => cargar(page + 1)}>
-                  Siguiente <i className="ti ti-chevron-right" />
-                </button>
-              </div>
+            {meta && (
+              <Pagination
+                page={page}
+                totalPages={meta.totalPages}
+                total={meta.total}
+                onPage={(p) => void cargar(p)}
+                etiqueta="ventas"
+              />
             )}
           </>
         )}
