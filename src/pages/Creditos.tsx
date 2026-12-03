@@ -6,6 +6,7 @@ import { NuevoCreditoModal } from './NuevoCreditoModal';
 import { useSearchParams } from 'react-router-dom';
 import { imprimirBoletaCredito } from '../utils/boletaCredito';
 import { FormaPagoModal, type Pago } from '../components/ventas/FormaPagoModal';
+import type { DescuentoPago } from '../components/ventas/DescuentoPago';
 
 const money = (value: number) => new Intl.NumberFormat('es-BO', { style: 'currency', currency: 'BOB' }).format(value);
 const date = (value: string) => { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' }); };
@@ -61,11 +62,18 @@ export function Creditos() {
     setPidiendoPago(true);
   };
   // Pago con la forma elegida (efectivo o QR). Si falla, el modal muestra el error.
-  const registrarPagoSeleccionados = async (pago: Pago) => {
+  const registrarPagoSeleccionados = async (pago: Pago, descuento?: DescuentoPago) => {
     if (!clienteSeleccionado) return;
-    const response = await api.post<PagoMultipleResponse>(`/creditos/cliente/${clienteSeleccionado.codCli}/pago-multiple`, { cod_cre: seleccionados, pago });
+    const response = await api.post<PagoMultipleResponse>(
+      `/creditos/cliente/${clienteSeleccionado.codCli}/pago-multiple`,
+      { cod_cre: seleccionados, pago, ...(descuento ? { descuento } : {}) },
+    );
     setPidiendoPago(false);
-    setMensaje((response.data.message || `Pago registrado por ${money(response.data.totalAbonado)}.`) + (pago.metodo === 'QR' ? ' Pagado por QR.' : ''));
+    setMensaje(
+      (response.data.message || `Pago registrado por ${money(response.data.totalAbonado)}.`)
+      + (descuento ? ` Pagó ${money(response.data.totalAbonado)}.` : '')
+      + (pago.metodo === 'QR' ? ' Pagado por QR.' : ''),
+    );
     await cargar(); await seleccionarCliente(clienteSeleccionado);
   };
 
@@ -97,6 +105,7 @@ export function Creditos() {
         total={totalSeleccionado}
         onConfirmar={registrarPagoSeleccionados}
         onClose={() => setPidiendoPago(false)}
+        permitirDescuento
       />
     )}
     {mostrarModal && (

@@ -3,6 +3,7 @@ import { Modal } from '../ui/Modal';
 import { BRAND, S, btnStyle } from '../ui/tokens';
 import { FirmaConRol } from '../firma/FirmaConRol';
 import { mensajeError } from '../../utils/errores';
+import { DescuentoPagoSeccion, type DescuentoPago } from './DescuentoPago';
 
 /** Forma de pago que se envía a la API (uno u otro: no hay pago mixto). */
 export type Pago =
@@ -14,8 +15,10 @@ interface Props {
   /** Monto a cobrar en Bs. */
   total: number;
   /** Registra la operación con la forma de pago; si falla, el modal muestra el error y no se cierra. */
-  onConfirmar: (pago: Pago) => Promise<void>;
+  onConfirmar: (pago: Pago, descuento?: DescuentoPago) => Promise<void>;
   onClose: () => void;
+  /** Pago de créditos: permite aplicar un descuento acordado (firma el vendedor, autoriza un admin). */
+  permitirDescuento?: boolean;
 }
 
 const fmt = (n: number) =>
@@ -27,14 +30,19 @@ const fmt = (n: number) =>
  * en su celular, verifica que le llegó el pago y pone su contraseña.
  * Si el pago no llega, se cierra o se elige otra forma: no se registra nada.
  */
-export function FormaPagoModal({ titulo, total, onConfirmar, onClose }: Props) {
+export function FormaPagoModal({ titulo, total, onConfirmar, onClose, permitirDescuento }: Props) {
   const [metodo, setMetodo] = useState<'EFECTIVO' | 'QR' | null>(null);
+  const [descuento, setDescuento] = useState<DescuentoPago | null>(null);
+  const [descuentoValido, setDescuentoValido] = useState(true);
+  // Lo que realmente paga el cliente
+  const aCobrar = Math.round((total - (descuento?.monto ?? 0)) * 100) / 100;
   const [cuenta, setCuenta] = useState('');
   const [password, setPassword] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
 
-  const listo = metodo === 'EFECTIVO' || (metodo === 'QR' && cuenta !== '' && password.length > 0);
+  const listo = descuentoValido
+    && (metodo === 'EFECTIVO' || (metodo === 'QR' && cuenta !== '' && password.length > 0));
 
   const confirmar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,9 +50,12 @@ export function FormaPagoModal({ titulo, total, onConfirmar, onClose }: Props) {
     setEnviando(true);
     setError('');
     try {
-      await onConfirmar(metodo === 'QR'
-        ? { metodo: 'QR', cod_usu_cuenta_qr: cuenta, password_cuenta_qr: password }
-        : { metodo: 'EFECTIVO' });
+      await onConfirmar(
+        metodo === 'QR'
+          ? { metodo: 'QR', cod_usu_cuenta_qr: cuenta, password_cuenta_qr: password }
+          : { metodo: 'EFECTIVO' },
+        descuento ?? undefined,
+      );
     } catch (err) {
       setError(mensajeError(err, 'No se pudo registrar. Intenta nuevamente.'));
       setPassword('');
@@ -80,8 +91,21 @@ export function FormaPagoModal({ titulo, total, onConfirmar, onClose }: Props) {
       <form onSubmit={(e) => void confirmar(e)} autoComplete="off">
         <div style={{ textAlign: 'center', marginBottom: 14 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: BRAND.gray600, textTransform: 'uppercase', letterSpacing: 0.5 }}>Total a cobrar</div>
-          <div style={{ fontSize: 28, fontWeight: 800, color: BRAND.black }}>Bs {fmt(total)}</div>
+          <div style={{ fontSize: 28, fontWeight: 800, color: BRAND.black }}>Bs {fmt(aCobrar)}</div>
+          {descuento && (
+            <div style={{ fontSize: 12, color: BRAND.gray600 }}>
+              Créditos Bs {fmt(total)} − descuento <strong style={{ color: '#1a7a40' }}>Bs {fmt(descuento.monto)}</strong>
+            </div>
+          )}
         </div>
+
+        {permitirDescuento && (
+          <DescuentoPagoSeccion
+            total={total}
+            disabled={enviando}
+            onChange={(d, valido) => { setDescuento(d); setDescuentoValido(valido); }}
+          />
+        )}
 
         <div style={{ display: 'flex', gap: 10, marginBottom: 14 }} role="group" aria-label="Forma de pago">
           {opcion('EFECTIVO', 'ti-cash', 'Efectivo', 'Se cobra en caja')}
@@ -91,7 +115,7 @@ export function FormaPagoModal({ titulo, total, onConfirmar, onClose }: Props) {
         {metodo === 'QR' && (
           <div style={{ background: '#fffbea', border: '1px solid #f0dc8a', borderRadius: 8, padding: '12px 14px', marginBottom: 12 }}>
             <p style={{ fontSize: 12, color: '#6b5200', margin: '0 0 10px' }}>
-              El dueño de la cuenta genera en su celular un QR por <strong>Bs {fmt(total)}</strong>, verifica que
+              El dueño de la cuenta genera en su celular un QR por <strong>Bs {fmt(aCobrar)}</strong>, verifica que
               le llegó el pago y recién ingresa su contraseña.
             </p>
             <FirmaConRol
