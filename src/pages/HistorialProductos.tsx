@@ -185,8 +185,8 @@ export function HistorialProductos() {
                           </span>
                         </td>
                         <td style={S.td}>
-                          <div style={{ fontWeight: 600 }}>{a.descProActual || a.descPro}</div>
-                          <div style={{ fontSize: 11, color: BRAND.gray600 }}>{a.codFab}</div>
+                          <div style={{ fontWeight: 600 }}>{a.codFab}</div>
+                          <div style={{ fontSize: 11, color: BRAND.gray600 }}>{a.descProActual || a.descPro}</div>
                         </td>
                         <td style={S.td}>
                           {a.nombreUsuario}

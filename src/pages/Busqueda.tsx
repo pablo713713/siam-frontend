@@ -132,7 +132,9 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
 
   const cerrarPanel = () => { setProductoSel(null); setResumen(null); };
 
-  // Tras editar: refleja los datos nuevos en la tabla y en el panel sin volver a buscar
+  // Tras editar: refleja los datos nuevos en la tabla y en el panel sin volver a buscar.
+  // La selección se actualiza con el MISMO objeto del nuevo arreglo para que el
+  // resaltado (que es por referencia, fila a fila) siga coincidiendo tras editar.
   const productoEditado = (p: ProductoDetalle, mensaje: string) => {
     const actualizar = (r: Producto): Producto => r.idFab !== p.idFab ? r : {
       ...r,
@@ -141,8 +143,10 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
       plisPro: p.plisPro, pminPro: p.pminPro, pmayPro: p.pmayPro,
       plisBs: p.plisBs, pminBs: p.pminBs, pmayBs: p.pmayBs,
     };
-    setResults((prev) => prev.map(actualizar));
-    setProductoSel((prev) => (prev ? actualizar(prev) : prev));
+    const nuevos = results.map(actualizar);
+    const idxSel = productoSel ? results.indexOf(productoSel) : -1;
+    setResults(nuevos);
+    if (productoSel) setProductoSel(idxSel >= 0 ? nuevos[idxSel] : actualizar(productoSel));
     setEditando(false);
     setAviso(mensaje);
     setTimeout(() => setAviso(''), 6000);
@@ -219,16 +223,17 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                       <th style={{ ...S.th, textAlign: 'right' }}>P. Mayor</th>
                       {/* El costo (CIIF) solo lo ve el administrador */}
                       {esAdmin && <th style={{ ...S.th, textAlign: 'right' }}>P. CIIF</th>}
-                      <th style={S.th}>Estado</th>
                       <th style={S.th}></th>
                     </tr>
                   </thead>
                   <tbody>
+                    {/* Resaltado por REFERENCIA exacta (productoSel === p):
+                        solo la fila clickeada, nunca un grupo por id/descripción */}
                     {results.map((p) => (
                       <tr
                         key={p.id}
                         onClick={() => seleccionarProducto(p)}
-                        className={`${css.tableRow} ${productoSel?.id === p.id ? css.tableRowSelected : ''}`}
+                        className={`${css.tableRow} ${productoSel === p ? css.tableRowSelected : ''}`}
                       >
                         {/* El código de fábrica es el dato principal: va resaltado */}
                         <td style={{ ...S.td, fontWeight: 700, whiteSpace: 'nowrap' }}>{p.codFab ?? '—'}</td>
@@ -238,11 +243,6 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
                         <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }}>{fmtBs(p.pminPro, tipoCambio)}</td>
                         <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }}>{fmtBs(p.pmayPro, tipoCambio)}</td>
                         {esAdmin && <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }}>{fmtBs(p.ciffSus, tipoCambio)}</td>}
-                        <td style={S.td}>
-                          <span style={badgeStyle(p.estado === 'A' ? 'green' : 'red')}>
-                            {p.estado === 'A' ? 'Activo' : p.estado ?? '—'}
-                          </span>
-                        </td>
                         <td style={S.td} onClick={(e) => e.stopPropagation()}>
                           {puedeVender && (() => {
                             const agregado = !!p.idFab && enCarrito.has(p.idFab);
@@ -281,7 +281,7 @@ export function Busqueda({ quickSearch = '', setQuickSearch }: BusquedaProps) {
       {}
       {productoSel && (
         <div style={{
-          position: 'fixed', bottom: 0, left: 220, right: 0,
+          position: 'fixed', bottom: 0, left: 'var(--sidebar-w, 220px)', right: 0,
           background: BRAND.white, borderTop: `2px solid ${BRAND.red}`,
           boxShadow: '0 -4px 24px rgba(0,0,0,0.12)',
           zIndex: 500, height: 200, display: 'flex', flexDirection: 'column',

@@ -1,0 +1,11 @@
+/* ─── Clases complementarias a los tokens inline ─────────────────────────────
+   Los objetos de estilos de tokens.ts no responden a media queries. Aquí vive
+   lo que debe variar por ancho de pantalla, aplicado con className desde los
+   componentes que lo necesitan. Sin efecto en escritorio (≥1024px). */
+
+@media (max-width: 1023px) {
+  .btnTouch {
+    min-height: 44px;   /* objetivo táctil mínimo recomendado */
+    min-width: 44px;    /* también en botones compactos (p. ej. paginación) */
+  }
+}

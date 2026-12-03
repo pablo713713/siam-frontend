@@ -4,7 +4,7 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { NuevoClienteModal } from '../components/admin/NuevoClienteModal';
 import { ConsumoCliente } from '../components/clientes/ConsumoCliente';
-import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
+import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import type {
   ClientePerfil,
   HistorialComprasResponse,
@@ -604,12 +604,12 @@ export function PerfilCliente() {
         <>
           <div
             onClick={() => { setCompraSelId(null); setDetalleCompra(null); }}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200 }}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 600 }}
           />
           <div
             style={{
               position: 'fixed', right: 0, top: 0, bottom: 0, width: 480, maxWidth: '95vw',
-              background: BRAND.white, zIndex: 201, display: 'flex', flexDirection: 'column',
+              background: BRAND.white, zIndex: 601, display: 'flex', flexDirection: 'column',
               boxShadow: '-4px 0 32px rgba(0,0,0,0.18)',
             }}
           >
@@ -630,9 +630,12 @@ export function PerfilCliente() {
               </div>
               <button
                 onClick={() => { setCompraSelId(null); setDetalleCompra(null); }}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: BRAND.gray600 }}
+                aria-label="Cerrar detalle"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: BRAND.gray600,
+                  width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  borderRadius: 6, flexShrink: 0 }}
               >
-                <i className="ti ti-x" style={{ fontSize: 20 }} />
+                <i className="ti ti-x" style={{ fontSize: 20 }} aria-hidden="true" />
               </button>
             </div>
 
@@ -705,7 +708,7 @@ export function PerfilCliente() {
                     <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.gray600, letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: 10 }}>
                       Productos ({detalleCompra.items?.length ?? 0})
                     </div>
-                    <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, overflow: 'hidden' }}>
+                    <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, overflowX: 'auto' }}>
                       <table style={S.table}>
                         <thead>
                           <tr>
@@ -718,8 +721,8 @@ export function PerfilCliente() {
                           {(detalleCompra.items ?? []).map((it: any, i: number) => (
                             <tr key={`${it.idFab}-${i}`} style={{ background: i % 2 === 0 ? BRAND.white : BRAND.gray50 }}>
                               <td style={S.td}>
-                                <div style={{ fontWeight: 600, fontSize: 13 }}>{it.descPro}</div>
-                                <div style={{ fontSize: 11, color: BRAND.gray600, fontFamily: 'monospace' }}>{it.codFab}</div>
+                                <div style={{ fontWeight: 600, fontSize: 13, fontFamily: 'monospace' }}>{it.codFab}</div>
+                                <div style={{ fontSize: 11, color: BRAND.gray600 }}>{it.descPro}</div>
                               </td>
                               <td style={{ ...S.td, textAlign: 'center' as const }}>{it.cantidad}</td>
                               <td style={{ ...S.td, textAlign: 'right' as const }}>{fmtMoney(Number(it.precioVenta))}</td>
@@ -751,6 +754,7 @@ export function PerfilCliente() {
                     && (detalleCompra.tipo === 'CREDITO' || detalleCompra.estado !== 'A') && (
                     <div style={{ marginTop: 16 }}>
                       <button
+                        className={UI_CLS.btnTouch}
                         style={btnStyle('secondary')}
                         onClick={() => navigate(`/devoluciones?venta=${compraSelId}`)}
                       >
