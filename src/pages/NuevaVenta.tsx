@@ -10,6 +10,7 @@ import { RevisionModal } from '../components/ventas/RevisionModal';
 import { imprimirBoletaVenta } from '../utils/boletaVenta';
 import { mensajeError } from '../utils/errores';
 import { IconoCarritoMas } from '../components/ui/Iconos';
+import { useAlCambiarStock } from '../utils/eventosStock';
 import { useNavigate } from 'react-router-dom';
 
 const COD_CLI_OCASIONAL = 1;
@@ -229,16 +230,47 @@ export function NuevaVenta() {
   const descColor = Number(descPct) > 0 ? '#1a7a40' : Number(descPct) < 0 ? BRAND.red : BRAND.gray600;
   const bajoMinimo = carrito.filter((i) => i.precioUnitario < i.precioBase);
 
+  // ── Stock en tiempo real ──
+  // El stock de cada producto se leía solo al agregarlo. Ahora se vuelve a leer
+  // tras un traspaso (en esta u otra pestaña), al volver a esta pantalla o a la
+  // ventana, cada 20 s mientras haya productos, y justo antes de confirmar.
+  const carritoRef = useRef(carrito);
+  useEffect(() => { carritoRef.current = carrito; });
+  const refrescarStock = async (): Promise<ItemCarrito[] | null> => {
+    const ids = carritoRef.current.map((i) => i.idFab);
+    if (ids.length === 0) return null;
+    const resultados = await Promise.all(ids.map((id) =>
+      api.get<StockFab>(`/productos/stock-fab/${id}`).then(({ data }) => data).catch(() => null),
+    ));
+    const porId = new Map(resultados.filter((r): r is StockFab => r !== null).map((r) => [Number(r.idFab), r]));
+    if (porId.size === 0) return null;
+    const actualizar = (lista: ItemCarrito[]) => lista.map((it) => {
+      const st = porId.get(it.idFab);
+      return st
+        ? { ...it, stockMotorZone: st.stockMotorZone, totalStock: st.totalStock, stockPorAlmacen: st.porAlmacen }
+        : it;
+    });
+    setCarrito((prev) => actualizar(prev));
+    return actualizar(carritoRef.current);
+  };
+  useAlCambiarStock(() => { void refrescarStock(); }, {
+    ruta: '/ventas/nueva',
+    cadaMs: 20000,
+    activo: carrito.length > 0,
+  });
+
   const confirmarVenta = async () => {
     if (!clienteSel) { flash('Seleccioná un cliente.', 'err'); return; }
     if (!carrito.length) { flash('El carrito está vacío.', 'err'); return; }
+    // Se valida con el stock de este momento (pudo haber un traspaso recién)
+    const frescos = await refrescarStock();
     if (!tipoCambio) { flash(errorTc || 'Cargando el dólar paralelo…', 'err'); return; }
     if (bajoMinimo.length) {
       const i = bajoMinimo[0];
       flash(`El precio de "${i.descPro}" no puede ser menor al precio Mayor (Bs ${i.precioBase}).`, 'err');
       return;
     }
-    for (const item of carrito) {
+    for (const item of frescos ?? carrito) {
       // Solo se vende desde MOTOR ZONE: lo que esté en otros almacenes
       // debe traspasarse antes (Movimientos → Traspaso, salida a venta).
       if (item.cantidad > item.stockMotorZone) {
