@@ -6,15 +6,21 @@ Interfaz web del Sistema Integral de Administración y Mercadería, construida c
 
 ## Stack
 
-- React 19
-- TypeScript 6
-- Vite 8 (+ `vite-plugin-pwa`)
-- React Router 7
-- Axios
-- Recharts (gráficas del dashboard)
-- jsPDF + jspdf-autotable (boletas y reportes en PDF)
-- CSS Modules (`*.module.css`)
-- pnpm 11
+![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-vite--plugin--pwa-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
+![React Router](https://img.shields.io/badge/React_Router-7-CA4245?style=for-the-badge&logo=reactrouter&logoColor=white)
+![Axios](https://img.shields.io/badge/Axios-1-5A29E4?style=for-the-badge&logo=axios&logoColor=white)
+![Recharts](https://img.shields.io/badge/Recharts-3-22B5BF?style=for-the-badge)
+![jsPDF](https://img.shields.io/badge/jsPDF-4-E34F26?style=for-the-badge)
+![CSS Modules](https://img.shields.io/badge/CSS_Modules-000000?style=for-the-badge&logo=cssmodules&logoColor=white)
+![pnpm](https://img.shields.io/badge/pnpm-11-F69220?style=for-the-badge&logo=pnpm&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.19-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)
+
+- **Recharts:** gráficas del dashboard
+- **jsPDF + jspdf-autotable:** boletas y reportes en PDF
+- **CSS Modules:** estilos en archivos `*.module.css`
 
 ---
 
