@@ -21,6 +21,8 @@ export interface Rol {
   activo: boolean;
   createdAt: string;
   updatedAt: string;
+  /** El código depende de este rol: no se puede renombrar ni eliminar. */
+  sistema?: boolean;
 }
 
 export interface UsuarioRolResponse {
