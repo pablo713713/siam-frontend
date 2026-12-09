@@ -63,8 +63,9 @@ export function Roles() {
       await api.delete(`/roles/${id}`);
       flash('Rol eliminado.');
       load();
-    } catch {
-      flash('No se pudo eliminar el rol.', 'err');
+    } catch (err: unknown) {
+      const m = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      flash(m ?? 'No se pudo eliminar el rol.', 'err');
     } finally {
       setDeleting(null);
     }
@@ -159,7 +160,17 @@ export function Roles() {
                 ) : roles.map((r) => (
                   <tr key={r.id} className={css.tableRow}>
                     <td style={{ ...S.td, color: '#666', fontSize: 12 }}>{r.id}</td>
-                    <td style={{ ...S.td, fontWeight: 700 }}>{r.nombre}</td>
+                    <td style={{ ...S.td, fontWeight: 700 }}>
+                      {r.nombre}
+                      {r.sistema && (
+                        <span
+                          style={{ ...badgeStyle('gray'), marginLeft: 8, fontWeight: 600 }}
+                          title="El sistema usa este rol para dar los permisos: no se puede eliminar."
+                        >
+                          Del sistema
+                        </span>
+                      )}
+                    </td>
                     <td style={{ ...S.td, color: '#666' }}>{r.descripcion ?? '—'}</td>
                     <td style={S.td}>
                       <span style={badgeStyle(r.activo ? 'green' : 'red')}>
@@ -171,11 +182,13 @@ export function Roles() {
                         <button style={btnStyle('secondary', 'sm')} onClick={() => startEdit(r)}>
                           <i className="ti ti-edit" aria-hidden="true" /> Editar
                         </button>
-                        <button style={btnStyle('danger', 'sm')} onClick={() => handleDelete(r.id)}
-                          disabled={deleting === r.id}>
-                          <i className="ti ti-trash" aria-hidden="true" />
-                          {deleting === r.id ? '...' : 'Eliminar'}
-                        </button>
+                        {!r.sistema && (
+                          <button style={btnStyle('danger', 'sm')} onClick={() => handleDelete(r.id)}
+                            disabled={deleting === r.id}>
+                            <i className="ti ti-trash" aria-hidden="true" />
+                            {deleting === r.id ? '...' : 'Eliminar'}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
