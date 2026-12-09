@@ -13,9 +13,9 @@ import { mensajeError } from '../utils/errores';
 import { IconoCarritoMas } from '../components/ui/Iconos';
 import { useAlCambiarStock } from '../utils/eventosStock';
 import { useNavigate } from 'react-router-dom';
+import { COD_SUC_PRINCIPAL as COD_SUC_MOTORZONE } from '../utils/almacenes';
 
 const COD_CLI_OCASIONAL = 1;
-const COD_SUC_MOTORZONE = '00011';
 // v2: los precios del carrito se guardan en Bs enteros (antes en USD)
 const STORAGE_KEY = 'siam_carrito_v2';
 const STORAGE_CLI = 'siam_cliente_venta';

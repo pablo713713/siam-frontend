@@ -36,12 +36,13 @@ export function Roles() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const dto: CreateRolDto = { nombre, ...(descripcion ? { descripcion } : {}) };
     try {
       if (editId !== null) {
-        await api.put(`/roles/${editId}`, dto);
+        // Al editar solo se envía la descripción: el nombre no se puede cambiar
+        await api.put(`/roles/${editId}`, { descripcion });
         flash('Rol actualizado correctamente.');
       } else {
+        const dto: CreateRolDto = { nombre, ...(descripcion ? { descripcion } : {}) };
         await api.post('/roles', dto);
         flash('Rol creado correctamente.');
       }
@@ -97,10 +98,18 @@ export function Roles() {
           <div className={css.formGrid}>
             <div style={S.formGroup}>
               <label style={S.label} htmlFor="rol-nombre">Nombre del rol *</label>
-              <input id="rol-nombre" style={S.input}
+              <input id="rol-nombre"
+                style={editId !== null ? { ...S.input, background: '#F3F4F6', color: '#6B7280', cursor: 'not-allowed' } : S.input}
                 value={nombre} onChange={(e) => setNombre(e.target.value)}
                 placeholder="Ej. Supervisor" required maxLength={50}
+                readOnly={editId !== null}
+                aria-describedby={editId !== null ? 'rol-nombre-ayuda' : undefined}
               />
+              {editId !== null && (
+                <span id="rol-nombre-ayuda" style={{ fontSize: 12, color: '#6B7280', marginTop: 4 }}>
+                  El nombre no se puede cambiar: el sistema lo usa para dar los permisos.
+                </span>
+              )}
             </div>
             <div style={S.formGroup}>
               <label style={S.label} htmlFor="rol-desc">Descripcion</label>

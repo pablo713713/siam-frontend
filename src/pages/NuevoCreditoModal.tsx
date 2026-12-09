@@ -6,8 +6,8 @@ import { anchoGuardado, guardarAncho, imprimirBoletaCredito, type AnchoTicket } 
 import { precioBaseBs, useDolarParalelo } from '../utils/precios';
 import { PrecioEnteroInput } from '../components/ui/PrecioEnteroInput';
 import { UI_CLS } from '../components/ui/tokens';
+import { COD_SUC_PRINCIPAL as COD_SUC_MOTORZONE } from '../utils/almacenes';
 
-const COD_SUC_MOTORZONE = '00011';
 const PLAZO_DEFAULT = 4;
 
 interface StockAlmacen { codSuc: string; nomSuc: string; cantidad: number; }
