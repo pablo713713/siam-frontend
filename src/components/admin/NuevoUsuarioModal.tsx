@@ -20,10 +20,13 @@ export function NuevoUsuarioModal({ onClose, onCreado }: Props) {
   const [cat, setCat] = useState<Catalogos>({ cargos: [], sucursales: [], roles: [] });
   const [v, setV] = useState({
     nom_usu: '', ap_usu: '', alias: '', contrasena: '', confirmar: '',
-    cod_car: '', cod_suc: '', email: '', telefono: '', celular: '',
+    email: '', telefono: '', celular: '',
   });
   const [roles, setRoles] = useState<number[]>([]);
   const [almacenes, setAlmacenes] = useState<string[]>([]);
+  // Almacenes con kardex habilitado y los elegidos para el rol Acceso al Kardex
+  const [almacenesKardex, setAlmacenesKardex] = useState<{ codSuc: string; nomSuc: string }[]>([]);
+  const [kardex, setKardex] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const set = (c: keyof typeof v, valor: string) => setV((p) => ({ ...p, [c]: valor }));
@@ -31,7 +34,10 @@ export function NuevoUsuarioModal({ onClose, onCreado }: Props) {
   useEffect(() => {
     api.get<Catalogos>('/usuarios/catalogos')
       .then(({ data }) => setCat(data))
-      .catch(() => setError('No se pudieron cargar cargos, sucursales y roles.'));
+      .catch(() => setError('No se pudieron cargar los roles y almacenes.'));
+    api.get<{ codSuc: string; nomSuc: string }[]>('/almacenes/config/kardex')
+      .then(({ data }) => setAlmacenesKardex(Array.isArray(data) ? data : []))
+      .catch(() => setAlmacenesKardex([]));
   }, []);
 
   // Los almacenes solo tienen sentido para un Encargado de Almacen
@@ -39,13 +45,18 @@ export function NuevoUsuarioModal({ onClose, onCreado }: Props) {
     () => cat.roles.some((r) => roles.includes(r.id) && r.nombre.toLowerCase().startsWith('encargado')),
     [cat.roles, roles],
   );
+  // El rol Acceso al Kardex solo ve el kardex de los almacenes que se le asignan
+  const conKardex = useMemo(
+    () => cat.roles.some((r) => roles.includes(r.id) && r.nombre === 'Acceso al Kardex'),
+    [cat.roles, roles],
+  );
 
   const alternar = <T,>(lista: T[], valor: T) => (lista.includes(valor) ? lista.filter((x) => x !== valor) : [...lista, valor]);
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!v.nom_usu.trim() || !v.alias.trim() || !v.cod_car || !v.cod_suc) {
-      setError('Nombre, alias, cargo y sucursal son obligatorios.'); return;
+    if (!v.nom_usu.trim() || !v.alias.trim()) {
+      setError('Nombre y alias son obligatorios.'); return;
     }
     if (/\s/.test(v.alias)) { setError('El alias no puede tener espacios.'); return; }
     if (v.contrasena.length < 3) { setError('La contraseña debe tener al menos 3 caracteres.'); return; }
@@ -56,9 +67,9 @@ export function NuevoUsuarioModal({ onClose, onCreado }: Props) {
       const opcional = (t: string) => (t.trim() ? t.trim() : undefined);
       const { data } = await api.post<{ cod_usu: string; alias: string }>('/usuarios', {
         nom_usu: v.nom_usu.trim(), ap_usu: opcional(v.ap_usu), alias: v.alias.trim(), contrasena: v.contrasena,
-        cod_car: v.cod_car, cod_suc: v.cod_suc,
         email: opcional(v.email), telefono: opcional(v.telefono), celular: opcional(v.celular),
         roles, almacenes: esEncargado ? almacenes : [],
+        almacenes_kardex: conKardex ? kardex : [],
       });
       onCreado(data.cod_usu, data.alias);
     } catch (err) {
@@ -94,22 +105,6 @@ export function NuevoUsuarioModal({ onClose, onCreado }: Props) {
           {campo('confirmar', 'Repetir contraseña *', { type: 'password', autoComplete: 'new-password', maxLength: 100 })}
         </div>
         <div style={fila}>
-          <div>
-            <label htmlFor="nu-car" style={S.label}>Cargo *</label>
-            <select id="nu-car" style={S.select} value={v.cod_car} disabled={enviando} onChange={(e) => set('cod_car', e.target.value)}>
-              <option value="">Seleccione</option>
-              {cat.cargos.map((c) => <option key={c.codCar} value={c.codCar}>{c.descCar}</option>)}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="nu-suc" style={S.label}>Sucursal *</label>
-            <select id="nu-suc" style={S.select} value={v.cod_suc} disabled={enviando} onChange={(e) => set('cod_suc', e.target.value)}>
-              <option value="">Seleccione</option>
-              {cat.sucursales.map((s) => <option key={s.codSuc} value={s.codSuc}>{s.nomSuc} ({s.codSuc})</option>)}
-            </select>
-          </div>
-        </div>
-        <div style={fila}>
           {campo('email', 'Correo', { type: 'email', maxLength: 50 })}
           {campo('telefono', 'Teléfono', { maxLength: 10 })}
           {campo('celular', 'Celular', { maxLength: 10 })}
@@ -143,8 +138,30 @@ export function NuevoUsuarioModal({ onClose, onCreado }: Props) {
           </div>
         )}
 
+        {conKardex && (
+          <div style={{ marginBottom: 12 }}>
+            <div style={S.label}>Kardex que puede ver</div>
+            {almacenesKardex.length === 0 ? (
+              <div style={{ fontSize: 12, color: BRAND.gray600 }}>
+                No hay almacenes con kardex habilitado (Administración → Almacenes).
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {almacenesKardex.map((s) => (
+                  <label key={s.codSuc} style={chip(kardex.includes(s.codSuc))}>
+                    <input type="checkbox" checked={kardex.includes(s.codSuc)} disabled={enviando}
+                      onChange={() => setKardex((l) => alternar(l, s.codSuc))} />
+                    {s.nomSuc}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         <p style={{ fontSize: 11, color: BRAND.gray600, margin: '0 0 12px' }}>
-          El código de usuario se genera solo. Los roles y almacenes se pueden cambiar después en esta misma pantalla.
+          El código de usuario se genera solo. La sucursal es la tuya y el cargo se elige según los roles marcados.
+          Los roles y almacenes se pueden cambiar después en esta misma pantalla.
         </p>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <button type="button" style={btnStyle('ghost')} onClick={onClose} disabled={enviando}>Cancelar</button>

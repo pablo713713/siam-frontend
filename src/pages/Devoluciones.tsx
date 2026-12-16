@@ -1,5 +1,6 @@
 import { avisarStockCambiado } from '../utils/eventosStock';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import type { VendedorFirma } from '../types';
@@ -113,6 +114,10 @@ export function Devoluciones() {
 
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Llegada desde Gestión de clientes → detalle de compra → "Procesar devolución":
+  // /devoluciones?venta=<código de venta o crédito> carga ese documento
+  const location = useLocation();
+  const navigate = useNavigate();
   const buscarDocumento = async (val: string) => {
     const cod = val.trim().toUpperCase();
     if (debounce.current) clearTimeout(debounce.current);
@@ -200,6 +205,21 @@ export function Devoluciones() {
       }
     }, 500);
   };
+
+  useEffect(() => {
+    if (location.pathname !== '/devoluciones') return;
+    const desdeCliente = new URLSearchParams(location.search).get('venta')?.trim();
+    if (!desdeCliente) return;
+    const t = setTimeout(() => {
+      setCodInput(desdeCliente);
+      void buscarDocumento(desdeCliente);
+      // Se limpia la URL para que volver a esta pantalla no repita la búsqueda
+      navigate('/devoluciones', { replace: true });
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, location.search]);
+
 
   const setCantidad = (idFab: number, val: number) => {
     setItems(prev =>

@@ -15,6 +15,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/kardex':      'Kardex',
   '/productos/movimientos': 'Movimientos de Almacén',
   '/productos/historial':   'Historial de Productos',
+  '/productos/registro':    'Registro de productos',
   '/productos/traspasos':   'Historial de Traspasos',
   '/clientes':    'Gestion de Clientes',
   '/ventas/nueva':'Nueva Venta',
