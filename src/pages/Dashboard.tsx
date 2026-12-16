@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Cell,
@@ -8,11 +8,17 @@ import { useAuth } from '../context/AuthContext';
 import { BRAND, S } from '../components/ui/tokens';
 import type { IngresosResponse, GananciaResponse } from '../types';
 import css from './Dashboard.module.css';
+import { fechaLocalISO } from '../utils/fechas';
+import { useAlCambiarStock } from '../utils/eventosStock';
 
-function toISO(d: Date) { return d.toISOString().split('T')[0]; }
-function hoy() { return toISO(new Date()); }
-function hace7Dias() { const d = new Date(); d.setDate(d.getDate() - 6); return toISO(d); }
-function inicioMes() { const d = new Date(); d.setDate(1); return toISO(d); }
+// Fechas según la hora de Bolivia (antes se usaba UTC y "Hoy" podía ser otro día)
+function hoy() { return fechaLocalISO(); }
+function hace7Dias() { const d = new Date(); d.setDate(d.getDate() - 6); return fechaLocalISO(d); }
+function inicioMes() { const d = new Date(); d.setDate(1); return fechaLocalISO(d); }
+
+// Con "Hoy", "Últimos 7 días" o "Este mes" los datos se vuelven a pedir solos
+// cada 30 segundos, al volver a la pantalla y cuando se registra una venta.
+const REFRESCO_MS = 30_000;
 
 type RangoPreset = 'hoy' | '7dias' | 'mes' | 'custom';
 interface Rango { fecha_inicio: string; fecha_fin: string; }
@@ -43,8 +49,12 @@ const fmtMoneyShort = (n: number) => {
   return `Bs ${n.toFixed(0)}`;
 };
 
-const fmtDate = (d: string) =>
-  new Date(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' });
+// 'AAAA-MM-DD' se lee como fecha local: new Date('2026-12-16') sería medianoche
+// UTC y en Bolivia se mostraba como el día anterior
+const fmtDate = (d: string) => {
+  const [a, m, dia] = d.split('-').map(Number);
+  return new Date(a, m - 1, dia).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' });
+};
 
 function KpiCard({ icon, label, value, sub, accentColor, loading }: {
   icon: string; label: string; value: string; sub?: string;
@@ -233,8 +243,13 @@ export function Dashboard() {
   const [ganancia, setGanancia]       = useState<GananciaResponse | null>(null);
   const [loading, setLoading]         = useState(false);
   const [kpiError, setKpiError]       = useState<string | null>(null);
+  // Día actual: se vuelve a leer en cada actualización, así "Hoy" pasa solo al
+  // día siguiente a medianoche aunque la pantalla siga abierta
+  const [dia, setDia]                 = useState(hoy);
 
-  const rango = rangoDesdePreset(preset, customRango);
+  // `dia` en la dependencia hace que el rango se recalcule al cambiar el día
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const rango = useMemo(() => rangoDesdePreset(preset, customRango), [preset, customRango, dia]);
 
   const labelRango = (() => {
     switch (preset) {
@@ -245,8 +260,10 @@ export function Dashboard() {
     }
   })();
 
-  const fetchKpis = useCallback(async () => {
-    setLoading(true); setIngresos(null); setGanancia(null); setKpiError(null);
+  // `silencioso`: actualización automática, sin vaciar las tarjetas mientras carga
+  const fetchKpis = useCallback(async (silencioso = false) => {
+    if (!silencioso) { setLoading(true); setIngresos(null); setGanancia(null); }
+    setKpiError(null);
     try {
       const params = { fecha_inicio: rango.fecha_inicio, fecha_fin: rango.fecha_fin };
       const [{ data: ing }, { data: gan }] = await Promise.all([
@@ -268,7 +285,16 @@ export function Dashboard() {
     }
   }, [rango.fecha_inicio, rango.fecha_fin]);
 
-  useEffect(() => { fetchKpis(); }, [fetchKpis]);
+  useEffect(() => { void fetchKpis(); }, [fetchKpis]);
+
+  // Rangos que llegan hasta hoy: se actualizan solos para mostrar también las
+  // ventas que se acaban de registrar. Si cambió el día, primero se mueve el rango.
+  const incluyeHoy = preset !== 'custom' || customRango.fecha_fin >= dia;
+  useAlCambiarStock(() => {
+    const ahora = hoy();
+    if (ahora !== dia) { setDia(ahora); return; }
+    void fetchKpis(true);
+  }, { ruta: '/dashboard', cadaMs: REFRESCO_MS, activo: incluyeHoy });
 
   const handlePreset = (p: RangoPreset) => {
     setPreset(p);
@@ -333,7 +359,7 @@ export function Dashboard() {
                 onChange={(e) => setCustomRango((r) => ({ ...r, fecha_fin: e.target.value }))}
               />
             </div>
-            <button className={css.applyBtn} onClick={fetchKpis}>
+            <button className={css.applyBtn} onClick={() => { void fetchKpis(); }}>
               <i className="ti ti-refresh" />
               Aplicar
             </button>
