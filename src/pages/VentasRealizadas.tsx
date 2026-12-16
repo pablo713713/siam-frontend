@@ -4,6 +4,7 @@ import api from '../api/axios';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import { TableWrap } from '../components/ui/TableWrap';
 import { Pagination } from '../components/ui/Pagination';
+import { fechaLocalISO } from '../utils/fechas';
 
 export interface VentaResumen {
   codVenta: string;
@@ -61,7 +62,7 @@ export const fmtDateTime = (d: string) => {
   return isNaN(date.getTime()) ? d : date.toLocaleString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-export const todayISO = () => new Date().toISOString().split('T')[0];
+export const todayISO = () => fechaLocalISO();
 
 export const addDays = (date: Date, days: number) => {
   const d = new Date(date);
@@ -69,7 +70,7 @@ export const addDays = (date: Date, days: number) => {
   return d;
 };
 
-export const isoDate = (d: Date) => d.toISOString().split('T')[0];
+export const isoDate = (d: Date) => fechaLocalISO(d);
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const DIAS = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do'];

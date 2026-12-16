@@ -4,6 +4,7 @@ import api from '../api/axios';
 import { DocumentoKardexModal, type TipoDocumentoKardex } from '../components/kardex/DocumentoKardexModal';
 import { BRAND, S, btnStyle, badgeStyle } from '../components/ui/tokens';
 import type { Almacen } from '../types';
+import { fechaLocalISO } from '../utils/fechas';
 
 interface InfoProducto {
   codSiam: string;
@@ -33,9 +34,9 @@ interface Movimiento {
 
 const PERIODOS = [
   { label: 'Todo',          value: '' },
-  { label: 'Último año',    value: () => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return d.toISOString().split('T')[0]; } },
-  { label: 'Último mes',    value: () => { const d = new Date(); d.setMonth(d.getMonth() - 1); return d.toISOString().split('T')[0]; } },
-  { label: 'Última semana', value: () => { const d = new Date(); d.setDate(d.getDate() - 7); return d.toISOString().split('T')[0]; } },
+  { label: 'Último año',    value: () => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return fechaLocalISO(d); } },
+  { label: 'Último mes',    value: () => { const d = new Date(); d.setMonth(d.getMonth() - 1); return fechaLocalISO(d); } },
+  { label: 'Última semana', value: () => { const d = new Date(); d.setDate(d.getDate() - 7); return fechaLocalISO(d); } },
 ];
 
 export function KardexProducto() {
