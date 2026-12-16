@@ -127,13 +127,25 @@ export interface ClienteExtension {
   observaciones: string | null;
 }
 
+/** Respuesta de GET /clientes/:cod_cli/perfil (mismos nombres que la API). */
 export interface ClientePerfil {
-  cod_cli: number;
-  razon_social: string;
-  num_ci_nit: string;
-  telefono: string | null;
-  celular: string | null;
+  codCli: number;
+  nomCli: string | null;
+  apeCli: string | null;
+  razonSocial: string | null;
+  numCiNit: string | null;
+  tipoDocumento: string | null;
+  telDom: string | null;
+  cel: string | null;
+  celular2: string | null;
+  /** Ubicación de la tienda del cliente */
   domicilio: string | null;
+  email: string | null;
+  ciudad: string | null;
+  fechaIngreso: string | null;
+  codigoCalificacion: string | null;
+  calificacion: string | null;
+  tipoCliente: string | null;
   activo: boolean;
   extension: ClienteExtension;
   credito?: CupoCreditoCliente | null;

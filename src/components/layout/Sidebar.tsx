@@ -39,6 +39,7 @@ const NAV: NavItem[] = [
   { icon: 'ti-transfer',         label: 'Movimientos de almacén', to: '/productos/movimientos' },
   { icon: 'ti-package-import',   label: 'Importaciones',     to: '/importaciones', anyRole: ['Administrador', 'Encargado de Almacen'] },
   { icon: 'ti-history',          label: 'Historial de traspasos', labelSinAdmin: 'Historial de salidas', to: '/productos/traspasos', anyRole: ['Administrador', 'Encargado de Almacen'] },
+  { icon: 'ti-package',          label: 'Registro de productos', to: '/productos/registro', anyRole: ['Administrador', 'Registro de Productos'] },
   { icon: 'ti-file-pencil',      label: 'Historial de productos', to: '/productos/historial', requiredRole: 'Administrador' },
   { section: 'Clientes' },
   { icon: 'ti-users',            label: 'Gestion de Clientes', to: '/clientes'    },

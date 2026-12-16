@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { NuevoClienteModal } from '../components/admin/NuevoClienteModal';
+import { textoCliente } from '../utils/clientes';
 import { ConsumoCliente } from '../components/clientes/ConsumoCliente';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import type {
@@ -100,12 +101,20 @@ function InfoRow({ label, value }: { label: string; value?: string | null }) {
   );
 }
 
+/** Nombre para mostrar: razón social o, si es el vacío legacy, nombre y apellido. */
+function nombrePerfil(p: ClientePerfil) {
+  return textoCliente(p.razonSocial)
+    || textoCliente(`${textoCliente(p.nomCli)} ${textoCliente(p.apeCli)}`)
+    || `Cliente ${p.codCli}`;
+}
+
 // ── Página ────────────────────────────────────────────────────────────────────
 export function PerfilCliente() {
   const navigate = useNavigate();
   // Solo el Administrador cambia la configuración del cliente (la API lo exige)
   const esAdmin = useAuth().usuario?.roles?.includes('Administrador') ?? false;
   const [mostrarNuevo, setMostrarNuevo] = useState(false);
+  const [editandoCliente, setEditandoCliente] = useState(false);
   const [avisoNuevo, setAvisoNuevo] = useState('');
 
   // ── Buscador por nombre/CI ──
@@ -173,7 +182,7 @@ export function PerfilCliente() {
       const { data } = await api.get<ClientePerfil>(`/clientes/${c.codCli}/perfil`);
       setPerfil(data);
       setCodCli(String(c.codCli));
-      setAceptaDevoluciones(data.extension?.acepta_devoluciones ?? false);
+      setAceptaDevoluciones(data.extension?.acepta_devoluciones ?? true);
       setLimiteCredito(data.extension?.limite_credito != null ? String(data.extension.limite_credito) : '');
       cargarHistorial(String(c.codCli));
     } catch (e: any) {
@@ -193,6 +202,17 @@ export function PerfilCliente() {
       // silencioso
     } finally {
       setLoadingHistorial(false);
+    }
+  };
+
+  // Vuelve a leer el perfil (después de editar datos o configuraciones)
+  const recargarPerfil = async () => {
+    if (!codCli) return;
+    try {
+      const { data } = await api.get<ClientePerfil>(`/clientes/${codCli}/perfil`);
+      setPerfil(data);
+    } catch {
+      /* se mantiene el perfil anterior */
     }
   };
 
@@ -413,12 +433,12 @@ export function PerfilCliente() {
                 fontSize: 22, fontWeight: 800, flexShrink: 0,
               }}
             >
-              {perfil.razon_social?.charAt(0)?.toUpperCase() ?? '?'}
+              {nombrePerfil(perfil).charAt(0).toUpperCase() || '?'}
             </div>
 
             <div style={{ flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 18, fontWeight: 800, color: BRAND.black }}>{perfil.razon_social}</span>
+                <span style={{ fontSize: 18, fontWeight: 800, color: BRAND.black }}>{nombrePerfil(perfil)}</span>
                 <span style={badgeStyle(perfil.activo ? 'green' : 'red')}>
                   {perfil.activo ? 'Activo' : 'Inactivo'}
                 </span>
@@ -436,17 +456,47 @@ export function PerfilCliente() {
                 )}
               </div>
 
-              <table style={{ ...S.table, maxWidth: 600 }}>
+              <table style={{ ...S.table, maxWidth: 640 }}>
                 <tbody>
-                  <InfoRow label="Código" value={String(perfil.cod_cli)} />
-                  <InfoRow label="CI / NIT" value={perfil.num_ci_nit} />
-                  <InfoRow label="Teléfono" value={perfil.telefono} />
-                  <InfoRow label="Celular" value={perfil.celular} />
-                  <InfoRow label="Domicilio" value={perfil.domicilio} />
+                  <InfoRow label="Código" value={String(perfil.codCli)} />
+                  <InfoRow label="Nombre" value={textoCliente(`${textoCliente(perfil.nomCli)} ${textoCliente(perfil.apeCli)}`)} />
+                  <InfoRow label="Razón social" value={textoCliente(perfil.razonSocial)} />
+                  <InfoRow
+                    label={textoCliente(perfil.tipoDocumento) && perfil.tipoDocumento !== 'NIN' ? perfil.tipoDocumento! : 'CI / NIT'}
+                    value={textoCliente(perfil.numCiNit)}
+                  />
+                  <InfoRow label="Teléfono" value={textoCliente(perfil.telDom)} />
+                  <InfoRow label="Celular" value={textoCliente(perfil.celular2) || textoCliente(perfil.cel)} />
+                  <InfoRow label="Ubicación de la tienda" value={textoCliente(perfil.domicilio)} />
+                  <InfoRow label="Correo" value={textoCliente(perfil.email)} />
+                  <InfoRow label="Ciudad" value={textoCliente(perfil.ciudad)} />
+                  <InfoRow label="Calificación" value={textoCliente(perfil.calificacion)} />
+                  <InfoRow
+                    label="Cliente desde"
+                    value={perfil.fechaIngreso ? new Date(perfil.fechaIngreso).toLocaleDateString('es-BO') : ''}
+                  />
                 </tbody>
               </table>
             </div>
+
+            {esAdmin && (
+              <button style={btnStyle('secondary')} onClick={() => setEditandoCliente(true)}>
+                <i className="ti ti-user-edit" /> Editar información
+              </button>
+            )}
           </div>
+
+          {editandoCliente && (
+            <NuevoClienteModal
+              cliente={perfil}
+              onClose={() => setEditandoCliente(false)}
+              onCreado={() => {
+                setEditandoCliente(false);
+                setAvisoNuevo('✓ Datos del cliente actualizados.');
+                void recargarPerfil();
+              }}
+            />
+          )}
 
           {/* ── Configuraciones del cliente ── */}
           {esAdmin && (

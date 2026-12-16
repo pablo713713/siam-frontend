@@ -29,6 +29,7 @@ import { HistorialProductos } from './pages/HistorialProductos';
 import { CreditosAbiertos } from './pages/CreditosAbiertos';
 import { Auditoria } from './pages/Auditoria';
 import { PagosQr } from './pages/PagosQr';
+import { RegistroProductos } from './pages/RegistroProductos';
 
 
 function RoleRoute({ role, children }: { role: string | string[]; children: React.ReactNode }) {
@@ -62,6 +63,7 @@ const RUTAS: RutaApp[] = [
   { path: '/importaciones', element: <Importaciones />, roles: ['Administrador', 'Encargado de Almacen'] },
   { path: '/admin/almacenes', element: <ConfigAlmacenes />, roles: ADMIN },
   { path: '/productos/historial', element: <HistorialProductos />, roles: ADMIN },
+  { path: '/productos/registro', element: <RegistroProductos />, roles: ['Administrador', 'Registro de Productos'] },
   { path: '/productos/traspasos', element: <HistorialTraspasos />, roles: ['Administrador', 'Encargado de Almacen'] },
   // Movimientos de todos los almacenes juntos: solo Administrador
   { path: '/productos/:id', element: <DetalleProducto />, roles: ADMIN },

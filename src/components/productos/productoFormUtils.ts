@@ -84,3 +84,23 @@ export function validarProducto(v: ProductoFormValues, exigirCodigos: boolean): 
   }
   return '';
 }
+
+/** Cuerpo de POST /productos a partir del formulario (alta de producto). */
+export function payloadNuevoProducto(v: ProductoFormValues) {
+  const precios = Object.fromEntries(
+    CAMPOS_PRECIO.filter((c) => v[c].trim() !== '').map((c) => [c, Number(v[c])]),
+  );
+  return {
+    descPro: v.descPro.trim(),
+    codPro: v.codPro.trim(),
+    codFab: v.codFab.trim(),
+    codProv: v.codProv,
+    ...(v.codMod ? { codMod: Number(v.codMod) } : {}),
+    codigoTipo: v.codigoTipo,
+    ...(v.unidad.trim() ? { unidad: v.unidad.trim() } : {}),
+    ...(v.barra.trim() ? { barra: v.barra.trim() } : {}),
+    ...(v.codAnt.trim() ? { codAnt: v.codAnt.trim() } : {}),
+    ...(v.comentario.trim() ? { comentario: v.comentario.trim() } : {}),
+    ...precios,
+  };
+}

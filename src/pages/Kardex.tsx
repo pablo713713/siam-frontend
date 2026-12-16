@@ -47,7 +47,6 @@ export function Kardex() {
   const [docAbierto, setDocAbierto] = useState<{ tipo: TipoDocumentoKardex; codigo: string } | null>(null);
   // --- Búsqueda de producto ---
   const [q, setQ]               = useState('');
-  const [codigo, setCodigo]     = useState('');
   const [results, setResults]   = useState<Producto[]>([]);
   const [total, setTotal]       = useState(0);
   const [loading, setLoading]   = useState(false);
@@ -103,17 +102,17 @@ export function Kardex() {
 
   useEffect(() => {
     if (debounce.current) clearTimeout(debounce.current);
-    if (!q.trim() && !codigo.trim()) { setResults([]); setTotal(0); setSearched(false); return; }
+    if (!q.trim()) { setResults([]); setTotal(0); setSearched(false); return; }
     debounce.current = setTimeout(() => { search(); }, 350);
     return () => { if (debounce.current) clearTimeout(debounce.current); };
-  }, [q, codigo]);
+  }, [q]);
 
   const search = async () => {
     const id = ++searchId.current;
     setLoading(true); setSearched(true);
     const params: AdvancedSearchParams = { page: 1, limit: LIMIT };
-    if (q.trim())      params.q      = q.trim();
-    if (codigo.trim()) params.codigo = codigo.trim();
+    // El backend busca el texto solo en el código de fábrica y la descripción
+    if (q.trim()) params.q = q.trim();
     try {
       const { data } = await api.get('/productos/search/advanced', { params });
       if (id !== searchId.current) return; // llegó tarde: ya hay una búsqueda más nueva en curso
@@ -128,7 +127,7 @@ export function Kardex() {
   };
 
   const clear = () => {
-    setQ(''); setCodigo(''); setResults([]); setTotal(0); setSearched(false);
+    setQ(''); setResults([]); setTotal(0); setSearched(false);
     cerrarKardex();
   };
 
@@ -213,7 +212,7 @@ export function Kardex() {
       <div className={css.filtersCard}>
         <div className={css.filtersRow}>
           <div className={css.filterGroup} ref={cajaBusqueda} style={{ position: 'relative' }}>
-            <label className={css.filterLabel} htmlFor="kardex-search-q">Nombre / descripcion</label>
+            <label className={css.filterLabel} htmlFor="kardex-search-q">Código de fábrica o descripción</label>
             <input id="kardex-search-q" style={S.input} value={q} autoComplete="off"
               onChange={(e) => { setQ(e.target.value); setSugerenciasAbiertas(true); }}
               onFocus={() => { if (q.trim()) setSugerenciasAbiertas(true); }}
@@ -221,7 +220,7 @@ export function Kardex() {
                 // Enter abre el primer resultado
                 if (e.key === 'Enter' && productoSel && results[0]) { e.preventDefault(); seleccionarProducto(results[0]); }
               }}
-              placeholder="Buscar producto por nombre o descripcion"
+              placeholder="Código de fábrica o descripción"
               role="combobox" aria-expanded={!!productoSel && sugerenciasAbiertas} aria-controls="kardex-sugerencias"
             />
             {productoSel && sugerenciasAbiertas && q.trim() && (
@@ -251,7 +250,7 @@ export function Kardex() {
                   >
                     <div style={{ fontWeight: 600, fontSize: 13, color: BRAND.black }}>{p.codFab ?? '—'}</div>
                     <div style={{ fontSize: 11, color: BRAND.gray600 }}>
-                      {p.descPro ?? '—'} · {p.marca ?? '—'}{p.codPro ? ` · ${p.codPro}` : ''}
+                      {p.descPro ?? '—'} · {p.marca ?? '—'}
                     </div>
                   </button>
                 ))}
@@ -267,7 +266,7 @@ export function Kardex() {
             )}
           </div>
           <div className={css.filterActions}>
-            {(q || codigo) && (
+            {q && (
               <button className={UI_CLS.btnTouch} style={btnStyle('ghost')} onClick={clear}>
                 <i className="ti ti-x" aria-hidden="true" /> Limpiar
               </button>
@@ -306,7 +305,6 @@ export function Kardex() {
               <table style={S.table}>
                 <thead>
                   <tr>
-                    <th style={S.th}>Cod. SIAM</th>
                     <th style={S.th}>Cod. Fabrica</th>
                     <th style={S.th}>Marca</th>
                     <th style={S.th}>Descripcion</th>
@@ -320,7 +318,6 @@ export function Kardex() {
                       onClick={() => seleccionarProducto(p)}
                       className={css.tableRow}
                     >
-                      <td style={{ ...S.td, fontSize: 12, color: BRAND.gray600 }}>{p.codPro ?? '—'}</td>
                       <td style={{ ...S.td, fontSize: 12, fontWeight: 600 }}>{p.codFab ?? '—'}</td>
                       <td style={S.td}>{p.marca ?? '—'}</td>
                       <td style={{ ...S.td, maxWidth: 320 }}>{p.descPro}</td>
@@ -428,9 +425,7 @@ export function Kardex() {
                 {info ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {[
-                      { label: 'Cód. SIAM',    value: info.codSiam },
                       { label: 'Cód. Fábrica', value: info.codFabrica },
-                      { label: 'ID Fábrica',   value: String(info.idFab) },
                       { label: 'Descripción',  value: info.descripcion },
                       { label: 'Marca',        value: info.marca },
                     ].map(({ label, value }) => (
