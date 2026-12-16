@@ -269,7 +269,8 @@ export function PerfilCliente() {
   const estadoBadge = (estado: string) => {
     // CD = crédito cancelado con descuento acordado
     if (estado === 'CD') return <span style={badgeStyle('green')}>Completado con descuento</span>;
-    const ok = estado === 'C' || estado === 'COMPLETADO';
+    // 'D': venta terminada del sistema anterior
+    const ok = estado === 'C' || estado === 'D' || estado === 'COMPLETADO';
     return <span style={badgeStyle(ok ? 'green' : 'gray')}>{ok ? 'Completado' : estado}</span>;
   };
 
@@ -729,7 +730,7 @@ export function PerfilCliente() {
                                   : detalleCompra.estado === 'A'
                                   ? <span style={badgeStyle('amber')}>Crédito abierto</span>
                                   : <span style={badgeStyle('gray')}>{detalleCompra.estado}</span>)
-                              : detalleCompra.estado === 'C'
+                              : detalleCompra.estado === 'C' || detalleCompra.estado === 'D'
                               ? <span style={badgeStyle('green')}>Completada</span>
                               : detalleCompra.estado === 'A'
                               ? <span style={badgeStyle('red')}>Anulada</span>
