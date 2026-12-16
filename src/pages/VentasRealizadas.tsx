@@ -75,7 +75,8 @@ const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'O
 const DIAS = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do'];
 
 export function estadoBadge(estado: string) {
-  if (estado === 'C') return <span style={badgeStyle('green')}>Completada</span>;
+  // 'D' es como el sistema anterior guardaba sus ventas terminadas
+  if (estado === 'C' || estado === 'D') return <span style={badgeStyle('green')}>Completada</span>;
   if (estado === 'A') return <span style={badgeStyle('red')}>Anulada</span>;
   if (estado === 'P') return <span style={badgeStyle('gray')}>Pendiente</span>;
   return <span style={badgeStyle('gray')}>{estado}</span>;
@@ -527,7 +528,8 @@ export function VentasRealizadas() {
     setLoading(true);
     setError('');
     try {
-      const params: Record<string, string | number> = { page: p, limit: 200, estado: 'C,A' };
+      // C = confirmada en SIAM, D = venta terminada del sistema anterior, A = anulada
+      const params: Record<string, string | number> = { page: p, limit: 200, estado: 'C,D,A' };
       if (d) params.fecha = d;
       if (h) params.fecha_fin = h;
       const { data } = await api.get('/ventas', { params });
@@ -555,8 +557,9 @@ export function VentasRealizadas() {
     cargar(1, '', '');
   };
 
-  const totalVentas = ventas.reduce((s, v) => s + (v.estado === 'C' ? Number(v.total) : 0), 0);
-  const ventasActivas = ventas.filter(v => v.estado === 'C').length;
+  const completada = (v: VentaResumen) => v.estado === 'C' || v.estado === 'D';
+  const totalVentas = ventas.reduce((s, v) => s + (completada(v) ? Number(v.total) : 0), 0);
+  const ventasActivas = ventas.filter(completada).length;
 
   const labelFecha = desde && hasta
     ? desde === hasta ? `${desde}` : `${desde} → ${hasta}`
