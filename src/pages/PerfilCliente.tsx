@@ -134,6 +134,8 @@ export function PerfilCliente() {
 
   // ── Extensión ──
   const [limiteCredito, setLimiteCredito] = useState('');
+  // Compras a crédito: si está habilitado, se configura el tope (Bs)
+  const [creditoHabilitado, setCreditoHabilitado] = useState(false);
   const [aceptaDevoluciones, setAceptaDevoluciones] = useState(false);
   const [savingExt, setSavingExt] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
@@ -183,7 +185,9 @@ export function PerfilCliente() {
       setPerfil(data);
       setCodCli(String(c.codCli));
       setAceptaDevoluciones(data.extension?.acepta_devoluciones ?? true);
-      setLimiteCredito(data.extension?.limite_credito != null ? String(data.extension.limite_credito) : '');
+      // Tope vigente: el del perfil o, si no hay, el del sistema anterior
+      setCreditoHabilitado(!!data.credito?.habilitado);
+      setLimiteCredito(data.credito?.habilitado ? String(data.credito.limite) : '');
       cargarHistorial(String(c.codCli));
     } catch (e: any) {
       setErrorPerfil(e?.response?.data?.message ?? 'No se pudo cargar el perfil del cliente.');
@@ -219,20 +223,25 @@ export function PerfilCliente() {
   // ── Guardar extensión ──
   const guardarExtension = async () => {
     if (!codCli) return;
-    // Vacío = sin límite propio (se usa el CREDITO_MAXIMO del sistema anterior)
-    const limite = limiteCredito.trim() === '' ? 0 : Number(limiteCredito.replace(',', '.'));
-    if (!Number.isFinite(limite) || limite < 0) {
-      setSaveMsg('✗ El límite de crédito debe ser un número mayor o igual a 0.');
+    const limite = creditoHabilitado ? Number(limiteCredito.replace(',', '.')) : 0;
+    if (creditoHabilitado && !(Number.isFinite(limite) && limite > 0)) {
+      setSaveMsg('✗ Indica el tope de crédito (un monto mayor a 0).');
       return;
     }
     setSavingExt(true);
     setSaveMsg('');
     try {
-      await api.put(`/clientes/${codCli}/extension`, { acepta_devoluciones: aceptaDevoluciones, limite_credito: limite });
+      await api.put(`/clientes/${codCli}/extension`, {
+        acepta_devoluciones: aceptaDevoluciones,
+        credito_habilitado: creditoHabilitado,
+        limite_credito: limite,
+      });
       setSaveMsg('✓ Configuraciones guardadas correctamente.');
       // Recargar para ver el límite efectivo y el margen recalculados
       const { data } = await api.get<ClientePerfil>(`/clientes/${codCli}/perfil`);
       setPerfil(data);
+      setCreditoHabilitado(!!data.credito?.habilitado);
+      setLimiteCredito(data.credito?.habilitado ? String(data.credito.limite) : '');
     } catch (e: any) {
       const m = e?.response?.data?.message;
       setSaveMsg(`✗ ${(Array.isArray(m) ? m[0] : m) ?? 'No se pudo guardar. Intente nuevamente.'}`);
@@ -509,17 +518,25 @@ export function PerfilCliente() {
 
             <Toggle value={aceptaDevoluciones} onChange={setAceptaDevoluciones} label="Acepta devoluciones" />
 
-            <div style={{ marginTop: 12, maxWidth: 280 }}>
-              <label htmlFor="pc-limite" style={S.label}>Límite de crédito (Bs)</label>
-              <input
-                id="pc-limite" style={S.input} inputMode="decimal" placeholder="Sin límite propio"
-                value={limiteCredito} onChange={(e) => setLimiteCredito(e.target.value)}
-              />
-              <div style={{ fontSize: 11, color: BRAND.gray600, marginTop: 4 }}>
-                Vacío o 0: se usa el crédito máximo del sistema anterior
-                {credito ? ` (límite vigente: ${fmtMoney(credito.limite)}${credito.fuente === 'LEGACY' ? ', del sistema anterior' : ''})` : ''}.
+            <Toggle value={creditoHabilitado} onChange={setCreditoHabilitado} label="Compras a crédito" />
+            {creditoHabilitado ? (
+              <div style={{ marginTop: 4, maxWidth: 280 }}>
+                <label htmlFor="pc-limite" style={S.label}>Tope de crédito (Bs)</label>
+                <input
+                  id="pc-limite" style={S.input} inputMode="decimal" placeholder="Ej.: 5000"
+                  value={limiteCredito} onChange={(e) => setLimiteCredito(e.target.value)}
+                />
+                <div style={{ fontSize: 11, color: BRAND.gray600, marginTop: 4 }}>
+                  Lo máximo que puede deber entre todos sus créditos activos
+                  {credito && credito.deuda > 0 ? ` (hoy debe ${fmtMoney(credito.deuda)})` : ''}.
+                </div>
               </div>
-            </div>
+            ) : (
+              <div style={{ fontSize: 12, color: BRAND.gray600, marginTop: -4 }}>
+                Sin crédito: solo puede comprar al contado.
+                {credito && credito.deuda > 0 ? ` Todavía debe ${fmtMoney(credito.deuda)}; sus pagos se pueden seguir registrando.` : ''}
+              </div>
+            )}
 
             <div style={{ height: 1, background: BRAND.gray200, margin: '12px 0' }} />
 
