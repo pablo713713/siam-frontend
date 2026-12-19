@@ -427,6 +427,8 @@ export interface ClienteCredito {
   creditoMaximo: number;
   usado: number;
   disponible: number;
+  /** false: se le quitó el crédito, pero aún debe (solo se registran pagos). */
+  habilitado?: boolean;
   alerta: AlertaCredito | null;
 }
 

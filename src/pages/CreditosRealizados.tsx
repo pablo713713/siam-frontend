@@ -7,6 +7,7 @@ import { Pagination } from '../components/ui/Pagination';
 import { Calendario, fmtDate, fmtDateTime, fmtMoney, type Meta } from './VentasRealizadas';
 import { imprimirBoletaCredito } from '../utils/boletaCredito';
 import { mensajeError } from '../utils/errores';
+import { useAlCambiarStock } from '../utils/eventosStock';
 
 /** Crédito pagado (C) o pagado con descuento (CD), de GET /creditos/realizados. */
 export interface CreditoRealizado {
@@ -278,6 +279,10 @@ export function CreditosRealizados() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // La pantalla sigue montada al navegar: al volver a ella (o a la ventana) se
+  // vuelve a leer, así aparece el crédito que se acaba de pagar
+  useAlCambiarStock(() => { void cargar(page); }, { ruta: '/creditos/realizados' });
+
   const aplicarRango = (d: string, h: string) => { setDesde(d); setHasta(h); void cargar(1, d, h); };
   const limpiar = () => { setDesde(''); setHasta(''); void cargar(1, '', ''); };
 
@@ -286,14 +291,14 @@ export function CreditosRealizados() {
 
   const labelFecha = desde && hasta
     ? desde === hasta ? desde : `${desde} → ${hasta}`
-    : desde ? `Desde ${desde}` : `Últimos ${LIMITE} créditos`;
+    : desde ? `Desde ${desde}` : `Últimos ${LIMITE} créditos pagados`;
 
   return (
     <div>
       <div style={{ marginBottom: 24 }}>
         <div style={{ fontSize: 22, fontWeight: 800, color: BRAND.black }}>Créditos realizados</div>
         <div style={{ color: BRAND.gray600, fontSize: 14, marginTop: 4 }}>
-          Créditos ya pagados. Filtra por la fecha del crédito y revisa productos, pagos y devoluciones.
+          Créditos ya pagados, el último pagado primero. Filtra por la fecha de pago y revisa productos, pagos y devoluciones.
         </div>
       </div>
 
