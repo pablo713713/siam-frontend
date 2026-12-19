@@ -11,8 +11,8 @@ interface Props {
 
 /**
  * Campo de precio en Bs, solo enteros. Si el precio queda por debajo del
- * mínimo (precio Mayor) se marca en rojo y se avisa; la pantalla que lo usa
- * bloquea el registro mientras haya algún precio bajo el mínimo.
+ * mínimo (precio Mayor) se marca en rojo y se avisa. En Nueva venta eso pide
+ * la firma de un Administrador; en las demás pantallas bloquea el registro.
  */
 export function PrecioEnteroInput({ valor, minimo, onChange, ariaLabel, disabled, width = 90 }: Props) {
   const bajo = minimo > 0 && valor < minimo;

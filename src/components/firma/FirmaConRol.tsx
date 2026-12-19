@@ -3,9 +3,9 @@ import api from '../../api/axios';
 import { BRAND, S } from '../ui/tokens';
 import type { VendedorFirma } from '../../types';
 
-export type TipoFirma = 'revisor' | 'cuenta-qr';
+export type TipoFirma = 'revisor' | 'cuenta-qr' | 'admin';
 
-const ROL: Record<TipoFirma, string> = { revisor: 'Revisor', 'cuenta-qr': 'Cuenta QR' };
+const ROL: Record<TipoFirma, string> = { revisor: 'Revisor', 'cuenta-qr': 'Cuenta QR', admin: 'Administrador' };
 
 interface Props {
   tipo: TipoFirma;
@@ -19,8 +19,8 @@ interface Props {
 }
 
 /**
- * Combo de usuarios con un rol + contraseña, para firmar (revisión de una venta
- * o confirmación de un pago por QR). En el combo de revisores la API ya quita
+ * Combo de usuarios con un rol + contraseña, para firmar (revisión de una venta,
+ * confirmación de un pago por QR o autorización de un Administrador). En el combo de revisores la API ya quita
  * al usuario en sesión: un vendedor no revisa su propia venta.
  * La contraseña solo se envía para verificar; no se guarda.
  */
