@@ -27,6 +27,7 @@ import { ConfigAlmacenes } from './pages/ConfigAlmacenes';
 import { HistorialTraspasos } from './pages/HistorialTraspasos';
 import { HistorialProductos } from './pages/HistorialProductos';
 import { CreditosAbiertos } from './pages/CreditosAbiertos';
+import { CreditosRealizados } from './pages/CreditosRealizados';
 import { Auditoria } from './pages/Auditoria';
 import { PagosQr } from './pages/PagosQr';
 import { RegistroProductos } from './pages/RegistroProductos';
@@ -45,6 +46,8 @@ function RoleRoute({ role, children }: { role: string | string[]; children: Reac
 interface RutaApp { path: string; element: ReactNode; roles?: string[] }
 const ADMIN = ['Administrador'];
 const VENTAS = ['Vendedor', 'Administrador'];
+// Área de créditos y Devoluciones: rol Créditos (separado de Vendedor) y Administrador
+const CREDITOS = ['Créditos', 'Administrador'];
 // Kardex: Administrador (todos los almacenes) o rol Acceso al Kardex (sus almacenes)
 const KARDEX = ['Administrador', 'Acceso al Kardex'];
 const RUTAS: RutaApp[] = [
@@ -74,10 +77,11 @@ const RUTAS: RutaApp[] = [
   { path: '/ventas/nueva', element: <NuevaVenta />, roles: VENTAS },
   { path: '/ventas/confirmar', element: <ConfirmarVenta />, roles: VENTAS },
   { path: '/ventas', element: <VentasRealizadas />, roles: ADMIN },
-  { path: '/creditos', element: <Creditos />, roles: VENTAS },
-  { path: '/creditos/abiertos', element: <CreditosAbiertos />, roles: VENTAS },
+  { path: '/creditos', element: <Creditos />, roles: CREDITOS },
+  { path: '/creditos/abiertos', element: <CreditosAbiertos />, roles: CREDITOS },
+  { path: '/creditos/realizados', element: <CreditosRealizados />, roles: CREDITOS },
   // Devoluciones
-  { path: '/devoluciones', element: <Devoluciones />, roles: ADMIN },
+  { path: '/devoluciones', element: <Devoluciones />, roles: CREDITOS },
 ];
 
 const rutasRouter = RUTAS.map((r) => (

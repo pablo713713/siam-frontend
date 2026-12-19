@@ -23,6 +23,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/ventas':'Ventas Realizadas',
   '/creditos':'Creditos de Clientes',
   '/creditos/abiertos':'Creditos Abiertos',
+  '/creditos/realizados':'Créditos realizados',
   '/devoluciones':'Devoluciones',
   '/pagos-qr':    'Pagos por QR',
   '/importaciones': 'Importaciones',
