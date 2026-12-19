@@ -6,6 +6,7 @@ import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens'
 import type { VendedorFirma } from '../types';
 import { CambioProducto, type ItemLleva } from '../components/devoluciones/CambioProducto';
 import { TableWrap } from '../components/ui/TableWrap';
+import { useAuth } from '../context/AuthContext';
 
 type TipoDocumento = 'VENTA' | 'CREDITO';
 
@@ -88,7 +89,13 @@ const modalStyle: React.CSSProperties = {
   boxShadow: '0 8px 40px rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', gap: 20,
 };
 
+/** Crédito ya pagado: lo devuelto se entrega en efectivo. */
+const esCreditoPagado = (d: Documento | null) => d?.tipo === 'CREDITO' && (d.estado === 'C' || d.estado === 'CD');
+
 export function Devoluciones() {
+  // Ventas al contado: solo el Administrador. Créditos: Administrador y rol Créditos.
+  const { usuario } = useAuth();
+  const esAdmin = usuario?.roles?.includes('Administrador') ?? false;
 
   const [codInput, setCodInput] = useState('');
   const [doc, setDoc] = useState<Documento | null>(null);
@@ -103,8 +110,9 @@ export function Devoluciones() {
   const [exitoMsg, setExitoMsg] = useState('');
   const [errorProceso, setErrorProceso] = useState('');
 
-  // Firma digital del vendedor (obligatoria para confirmar la devolución)
-  const [vendedores, setVendedores] = useState<VendedorFirma[]>([]);
+  // Firma digital (obligatoria): en ventas firma un Vendedor; en créditos, un usuario con rol Créditos
+  const [firmantes, setFirmantes] = useState<{ tipo: TipoDocumento; lista: VendedorFirma[] } | null>(null);
+  const vendedores = firmantes?.lista ?? [];
   const [codVendedor, setCodVendedor] = useState('');
   const [passwordVendedor, setPasswordVendedor] = useState('');
   const [errorFirma, setErrorFirma] = useState('');
@@ -124,6 +132,12 @@ export function Devoluciones() {
     if (!cod) { setDoc(null); setItems([]); setErrorDoc(''); return; }
 
     const tipo = detectarTipo(cod);
+    if (tipo === 'VENTA' && !esAdmin) {
+      setDoc(null);
+      setItems([]);
+      setErrorDoc('Las devoluciones de ventas al contado las registra el Administrador. Aquí puedes devolver créditos.');
+      return;
+    }
     if (!tipo) {
       // Sigue tipeando, no mostramos error hasta que tenga longitud razonable
       if (cod.length >= 13) {
@@ -239,9 +253,19 @@ export function Devoluciones() {
   // Precio entero, nunca por debajo del Mayor (igual que una venta)
   const llevaInvalido = lleva.some((it) => !(it.precio > 0) || !Number.isInteger(it.precio) || it.precio < (it.precioMinimo ?? 0) || it.cantidad < 1);
 
+  const creditoPagado = esCreditoPagado(doc);
   const documentoBloqueado = doc
-    ? (doc.tipo === 'VENTA' ? doc.estado === 'A' : doc.estado !== 'A')
+    ? (doc.tipo === 'VENTA' ? doc.estado === 'A' : doc.estado !== 'A' && !creditoPagado)
     : false;
+  // Crédito: lo devuelto se descuenta del saldo; lo que pase de la deuda (o todo,
+  // si ya está pagado) se entrega en efectivo. Lo que se lleva suma al saldo.
+  const saldoBase = doc?.tipo === 'CREDITO' && !creditoPagado ? Number(doc.saldo ?? 0) : 0;
+  const netoCredito = Math.round((saldoBase - totalDevolver + totalLleva) * 100) / 100;
+  const efectivoCredito = Math.max(0, -netoCredito);
+  const nuevoSaldoCredito = Math.max(0, netoCredito);
+  const resumenCredito = efectivoCredito > 0
+    ? `Devolver en efectivo ${fmtMoney(efectivoCredito)}`
+    : `Nuevo saldo del crédito ${fmtMoney(nuevoSaldoCredito)}`;
 
   const abrirConfirm = () => {
     if (!doc || itemsSeleccionados.length === 0) return;
@@ -249,16 +273,18 @@ export function Devoluciones() {
     setErrorFirma('');
     setPasswordVendedor('');
     setShowConfirm(true);
-    if (vendedores.length === 0) {
-      api.get<{ data: VendedorFirma[] }>('/usuarios/vendedores')
-        .then(({ data }) => setVendedores(data.data ?? []))
-        .catch(() => setErrorFirma('No se pudo cargar la lista de vendedores.'));
+    if (firmantes?.tipo !== doc.tipo) {
+      const tipo = doc.tipo;
+      setCodVendedor('');
+      api.get<{ data: VendedorFirma[] }>(tipo === 'VENTA' ? '/usuarios/vendedores' : '/usuarios/con-rol/creditos')
+        .then(({ data }) => setFirmantes({ tipo, lista: data.data ?? [] }))
+        .catch(() => setErrorFirma(`No se pudo cargar la lista de ${tipo === 'VENTA' ? 'vendedores' : 'usuarios de Créditos'}.`));
     }
   };
 
   const procesar = async () => {
     if (!doc || itemsSeleccionados.length === 0) return;
-    if (!codVendedor || !passwordVendedor) { setErrorFirma('El vendedor debe elegir su usuario e ingresar su contraseña.'); return; }
+    if (!codVendedor || !passwordVendedor) { setErrorFirma(`${etiquetaFirmante} debe elegir su usuario e ingresar su contraseña.`); return; }
     setProcesando(true);
     setErrorProceso('');
     setErrorFirma('');
@@ -315,12 +341,13 @@ export function Devoluciones() {
         });
 
         avisarStockCambiado();
-        const cierre = data.estado === 'C' ? ' El crédito quedó saldado por completo.' : '';
+        const efectivo = Number(data.efectivoDevuelto ?? data.aFavorCliente) || 0;
+        const cierre = !data.creditoPagado && data.estado === 'C' ? ' El crédito quedó saldado por completo.' : '';
         setExitoMsg(
           `Devolución realizada correctamente. ${itemsSeleccionados.length} producto${itemsSeleccionados.length !== 1 ? 's' : ''} por ${fmtMoney(totalDevolver)}. ` +
           (Number(data.totalLleva) > 0 ? `Se lleva ${fmtMoney(Number(data.totalLleva))}, agregado al crédito. ` : '') +
-          `Nuevo saldo del crédito: ${fmtMoney(Number(data.nuevoSaldo))}.${cierre}` +
-          (Number(data.aFavorCliente) > 0 ? ` Devolver al cliente ${fmtMoney(Number(data.aFavorCliente))}.` : '') +
+          (efectivo > 0 ? `Devolver al cliente en efectivo ${fmtMoney(efectivo)}. ` : '') +
+          (data.creditoPagado && Number(data.nuevoSaldo) === 0 ? 'El crédito sigue pagado.' : `Nuevo saldo del crédito: ${fmtMoney(Number(data.nuevoSaldo))}.${cierre}`) +
           quienFirmo(data),
         );
       }
@@ -356,6 +383,8 @@ export function Devoluciones() {
       setProcesando(false);
     }
   };
+
+  const etiquetaFirmante = doc?.tipo === 'CREDITO' ? 'El usuario de Créditos' : 'El vendedor';
 
   const limpiar = () => {
     setDoc(null);
@@ -400,9 +429,14 @@ export function Devoluciones() {
                 </div>
               ))}
               <div style={{ borderTop: `1px solid ${BRAND.gray200}`, marginTop: 6, paddingTop: 8, display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 15 }}>
-                <span>{lleva.length ? 'Total devuelto' : 'Total a reembolsar'}</span>
+                <span>{lleva.length || doc?.tipo === 'CREDITO' ? 'Total devuelto' : 'Total a reembolsar'}</span>
                 <span style={{ color: '#1a7a40' }}>{fmtMoney(totalDevolver)}</span>
               </div>
+              {doc?.tipo === 'CREDITO' && lleva.length === 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 14, color: efectivoCredito > 0 ? BRAND.red : BRAND.black }}>
+                  <span>{resumenCredito}</span>
+                </div>
+              )}
               {lleva.length > 0 && (
                 <>
                   <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.gray600, marginTop: 8 }}>SE LLEVA</div>
@@ -413,10 +447,10 @@ export function Devoluciones() {
                     </div>
                   ))}
                   <div style={{ borderTop: `1px solid ${BRAND.gray200}`, marginTop: 6, paddingTop: 8, display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 15 }}>
-                    <span>{doc?.tipo === 'CREDITO' ? 'Cambio en el saldo' : diferencia >= 0 ? 'El cliente paga' : 'Devolver al cliente'}</span>
-                    <span style={{ color: diferencia > 0 ? BRAND.red : '#1a7a40' }}>
-                      {doc?.tipo === 'CREDITO' ? `${diferencia >= 0 ? '+' : '−'}${fmtMoney(Math.abs(diferencia))}` : fmtMoney(Math.abs(diferencia))}
-                    </span>
+                    <span>{doc?.tipo === 'CREDITO' ? resumenCredito : diferencia >= 0 ? 'El cliente paga' : 'Devolver al cliente'}</span>
+                    {doc?.tipo !== 'CREDITO' && (
+                      <span style={{ color: diferencia > 0 ? BRAND.red : '#1a7a40' }}>{fmtMoney(Math.abs(diferencia))}</span>
+                    )}
                   </div>
                 </>
               )}
@@ -428,11 +462,11 @@ export function Devoluciones() {
               style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
             >
               <div style={{ fontSize: 12, color: BRAND.gray600 }}>
-                <i className="ti ti-signature" /> Firma del vendedor: elige tu usuario e ingresa tu contraseña.
+                <i className="ti ti-signature" /> {doc?.tipo === 'CREDITO' ? 'Firma del usuario de Créditos' : 'Firma del vendedor'}: elige tu usuario e ingresa tu contraseña.
               </div>
               {errorFirma && <div style={S.errorBanner} role="alert">{errorFirma}</div>}
               <div>
-                <label htmlFor="dev-vendedor" style={S.label}>Vendedor</label>
+                <label htmlFor="dev-vendedor" style={S.label}>{doc?.tipo === 'CREDITO' ? 'Usuario de Créditos' : 'Vendedor'}</label>
                 <select id="dev-vendedor" style={S.select} value={codVendedor} disabled={procesando}
                   onChange={(e) => setCodVendedor(e.target.value)}>
                   <option value="">Seleccione su usuario</option>
@@ -444,7 +478,7 @@ export function Devoluciones() {
                 </select>
               </div>
               <div>
-                <label htmlFor="dev-password" style={S.label}>Contraseña del vendedor</label>
+                <label htmlFor="dev-password" style={S.label}>{doc?.tipo === 'CREDITO' ? 'Contraseña' : 'Contraseña del vendedor'}</label>
                 <input id="dev-password" type="password" autoComplete="new-password" style={S.input}
                   value={passwordVendedor} disabled={procesando}
                   onChange={(e) => setPasswordVendedor(e.target.value)} />
@@ -484,10 +518,10 @@ export function Devoluciones() {
 
       <div style={{ ...S.card, display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 220 }}>
-          <label style={S.label}>Código de Venta o Crédito</label>
+          <label style={S.label}>{esAdmin ? 'Código de Venta o Crédito' : 'Código de Crédito'}</label>
           <input
             style={S.input}
-            placeholder="Ej: 00000012026012 (venta) o 1010120260001 (crédito)"
+            placeholder={esAdmin ? 'Ej: 00000012026012 (venta) o 1010120260001 (crédito)' : 'Código del crédito (13 caracteres)'}
             value={codInput}
             onChange={e => { setCodInput(e.target.value); buscarDocumento(e.target.value); }}
           />
@@ -527,7 +561,9 @@ export function Devoluciones() {
                 <span style={badgeStyle('gray')}>{doc.tipo === 'VENTA' ? 'Venta' : 'Crédito'}</span>
                 {documentoBloqueado
                   ? <span style={badgeStyle('red')}>{doc.tipo === 'VENTA' ? 'Anulada' : 'No activo'}</span>
-                  : <span style={badgeStyle('green')}>Vigente</span>
+                  : creditoPagado
+                    ? <span style={badgeStyle('green')}>Pagado · se devuelve en efectivo</span>
+                    : <span style={badgeStyle('green')}>Vigente</span>
                 }
               </div>
               <table style={{ ...S.table, maxWidth: 500, fontSize: 13 }}>
@@ -553,7 +589,7 @@ export function Devoluciones() {
                   {doc.tipo === 'CREDITO' && (
                     <tr>
                       <td style={{ ...S.td, color: BRAND.gray600, fontWeight: 600, fontSize: 12 }}>Saldo pendiente</td>
-                      <td style={{ ...S.td, fontWeight: 700 }}>{fmtMoney(Number(doc.saldo))}</td>
+                      <td style={{ ...S.td, fontWeight: 700 }}>{creditoPagado ? 'Pagado' : fmtMoney(Number(doc.saldo))}</td>
                     </tr>
                   )}
                 </tbody>
@@ -608,7 +644,7 @@ export function Devoluciones() {
                 <i className="ti ti-ban" />
                 {doc.tipo === 'VENTA'
                   ? 'Esta venta está anulada. No se pueden registrar devoluciones.'
-                  : 'Este crédito no está activo (ya fue pagado o cancelado). No se pueden registrar devoluciones.'}
+                  : 'Este crédito no está activo ni pagado. No se pueden registrar devoluciones.'}
               </div>
             </div>
           )}
@@ -700,10 +736,15 @@ export function Devoluciones() {
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' as const }}>
-                    <div style={{ fontSize: 12, color: BRAND.gray600, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase' }}>Total a reembolsar</div>
+                    <div style={{ fontSize: 12, color: BRAND.gray600, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase' }}>
+                      {doc.tipo === 'CREDITO' && !creditoPagado ? 'Se descuenta del crédito' : 'Total a reembolsar'}
+                    </div>
                     <div style={{ fontSize: 22, fontWeight: 800, color: itemsSeleccionados.length > 0 ? '#1a7a40' : BRAND.gray400 }}>
                       {fmtMoney(totalDevolver)}
                     </div>
+                    {doc.tipo === 'CREDITO' && itemsSeleccionados.length > 0 && (
+                      <div style={{ fontSize: 12, fontWeight: 700, color: efectivoCredito > 0 ? BRAND.red : BRAND.gray600 }}>{resumenCredito}</div>
+                    )}
                   </div>
                 </div>
 
@@ -728,7 +769,7 @@ export function Devoluciones() {
                   {lleva.length > 0 && itemsSeleccionados.length > 0 && (
                     <span style={{ fontSize: 13, fontWeight: 700, color: diferencia > 0 ? BRAND.red : '#1a7a40' }}>
                       {doc.tipo === 'CREDITO'
-                        ? `Saldo del crédito ${diferencia >= 0 ? '+' : '−'}${fmtMoney(Math.abs(diferencia))}`
+                        ? resumenCredito
                         : diferencia > 0 ? `El cliente paga ${fmtMoney(diferencia)}`
                         : diferencia < 0 ? `Devolver al cliente ${fmtMoney(-diferencia)}` : 'Sin diferencia'}
                     </span>

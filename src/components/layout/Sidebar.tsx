@@ -24,6 +24,8 @@ interface NavItem {
   labelSinAdmin?: string; // texto para quien no es Administrador
 }
 
+const ROLES_CREDITOS = ['Administrador', 'Créditos'];
+
 const NAV: NavItem[] = [
   { section: 'Administracion',                                                     requiredRole: 'Administrador' },
   { icon: 'ti-layout-dashboard', label: 'Dashboard',         to: '/dashboard',    requiredRole: 'Administrador' },
@@ -45,11 +47,15 @@ const NAV: NavItem[] = [
   { icon: 'ti-users',            label: 'Gestion de Clientes', to: '/clientes'    },
   { section: 'Ventas' },
   { icon: 'ti-shopping-cart',    label: 'Nueva Venta',       to: '/ventas/nueva', requiredRole: 'Vendedor'      },
-  { icon: 'ti-shopping-cart',    label: 'Confirmar Venta',       to: '/ventas/confirmar', requiredRole: 'Vendedor'      }, 
-  { icon: 'ti-receipt',          label: 'Ventas realizadas',        to: '/ventas',       requiredRole: 'Administrador' },
-  { icon: 'ti-wallet',           label: 'Clientes con Créditos',                  to: '/creditos', requiredRole: 'Vendedor' },
-  { icon: 'ti-wallet',           label: 'Créditos Abiertos',                  to: '/creditos/abiertos', requiredRole: 'Vendedor' },
-  { icon: 'ti-arrow-back-up',    label: 'Devoluciones',      to: '/devoluciones', requiredRole: 'Administrador' },
+  { icon: 'ti-shopping-cart',    label: 'Confirmar Venta',   to: '/ventas/confirmar', requiredRole: 'Vendedor'  },
+  { icon: 'ti-receipt',          label: 'Ventas realizadas', to: '/ventas',       requiredRole: 'Administrador' },
+  // Área de créditos: rol Créditos (separado de Vendedor) y Administrador
+  { section: 'Créditos' },
+  { icon: 'ti-wallet',           label: 'Clientes con Créditos', to: '/creditos',            anyRole: ROLES_CREDITOS },
+  { icon: 'ti-wallet',           label: 'Créditos Abiertos',     to: '/creditos/abiertos',   anyRole: ROLES_CREDITOS },
+  { icon: 'ti-receipt-2',        label: 'Créditos realizados',   to: '/creditos/realizados', anyRole: ROLES_CREDITOS },
+  { section: 'Devoluciones' },
+  { icon: 'ti-arrow-back-up',    label: 'Devoluciones',      to: '/devoluciones', anyRole: ROLES_CREDITOS },
 ];
 
 interface SidebarProps {
@@ -100,11 +106,14 @@ export function Sidebar({ abierto = false, onCerrar, onAlternar, logoRef }: Side
 
   const esAdmin = usuario?.roles?.includes('Administrador') ?? false;
 
-  const navFiltrado = NAV.filter((item) => {
+  const visible = (item: NavItem) => {
     if (item.anyRole) return usuario?.roles?.some((r) => item.anyRole!.includes(r)) ?? false;
     if (!item.requiredRole) return true;
     return usuario?.roles?.includes(item.requiredRole) ?? false;
-  });
+  };
+  // Un título de sección solo se muestra si queda al menos una opción debajo
+  const navFiltrado = NAV.filter(visible).filter((item, i, lista) =>
+    !item.section || (i + 1 < lista.length && !lista[i + 1].section));
 
   // Mientras el drawer está abierto el Tab queda dentro del panel (es modal);
   // si no está abierto no se intercepta nada (el rail de tablet es de tabulación normal).
