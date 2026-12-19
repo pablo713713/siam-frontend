@@ -8,6 +8,7 @@ import { PrecioEnteroInput } from '../components/ui/PrecioEnteroInput';
 import { EVENTO_PARA_VENTA, VENTA_EN_REVISION, tomarProductosParaVenta, type ProductoCarrito } from '../utils/carritoBusqueda';
 import { FormaPagoModal, type Pago } from '../components/ventas/FormaPagoModal';
 import { RevisionModal } from '../components/ventas/RevisionModal';
+import { AutorizacionPrecioModal, type AutorizacionPrecio } from '../components/ventas/AutorizacionPrecioModal';
 import { imprimirBoletaVenta } from '../utils/boletaVenta';
 import { mensajeError } from '../utils/errores';
 import { IconoCarritoMas } from '../components/ui/Iconos';
@@ -129,6 +130,9 @@ export function NuevaVenta() {
   // Flujo al confirmar: forma de pago → venta registrada → boleta / revisión → nueva venta
   const [ventaHecha, setVentaHecha]           = useState<VentaHecha | null>(leerVentaHecha);
   const [pidiendoPago, setPidiendoPago]       = useState(false);
+  // Venta bajo el precio Mayor: firma del Administrador, solo mientras se elige la forma de pago
+  const [pidiendoAutorizacion, setPidiendoAutorizacion] = useState(false);
+  const [autorizacion, setAutorizacion]       = useState<{ datos: AutorizacionPrecio; admin: string } | null>(null);
   const [revisando, setRevisando]             = useState(false);
   const [imprimiendo, setImprimiendo]         = useState(false);
   const [expandedStock, setExpandedStock]     = useState<number | null>(null);
@@ -266,11 +270,6 @@ export function NuevaVenta() {
     // Se valida con el stock de este momento (pudo haber un traspaso recién)
     const frescos = await refrescarStock();
     if (!tipoCambio) { flash(errorTc || 'Cargando el dólar paralelo…', 'err'); return; }
-    if (bajoMinimo.length) {
-      const i = bajoMinimo[0];
-      flash(`El precio de "${i.descPro}" no puede ser menor al precio Mayor (Bs ${i.precioBase}).`, 'err');
-      return;
-    }
     for (const item of frescos ?? carrito) {
       // Solo se vende desde MOTOR ZONE: lo que esté en otros almacenes
       // debe traspasarse antes (Movimientos → Traspaso, salida a venta).
@@ -283,8 +282,23 @@ export function NuevaVenta() {
         return;
       }
     }
+    // Algún precio bajo el Mayor: primero firma un Administrador
+    setAutorizacion(null);
+    if (bajoMinimo.length) { setPidiendoAutorizacion(true); return; }
     // La venta se registra recién al elegir la forma de pago (FormaPagoModal)
     setPidiendoPago(true);
+  };
+
+  const autorizada = (datos: AutorizacionPrecio, admin: string) => {
+    setAutorizacion({ datos, admin });
+    setPidiendoAutorizacion(false);
+    setPidiendoPago(true);
+  };
+
+  // La firma vale solo para esta forma de pago: al cerrar, se pide de nuevo
+  const cerrarPago = () => {
+    setPidiendoPago(false);
+    setAutorizacion(null);
   };
 
   // Registra la preventa con la forma de pago. Si falla, el modal muestra el error
@@ -309,13 +323,16 @@ export function NuevaVenta() {
           existencia: i.cantidad,
         })),
         pago,
+        ...(autorizacion ? { autorizacion: autorizacion.datos } : {}),
       });
       const hecha: VentaHecha = { codVenta: data.cod_venta, total: Number(data.total), pagoQr: data.pagoQr ?? null };
       // La pantalla no se limpia: queda bloqueada hasta que se haga la revisión
       localStorage.setItem(VENTA_EN_REVISION, JSON.stringify(hecha));
       setVentaHecha(hecha);
       setPidiendoPago(false);
-      flash(`Venta ${data.cod_venta} registrada y enviada a Confirmar venta. Falta la revisión.`);
+      const aut = autorizacion ? ` Precio bajo el Mayor autorizado por ${autorizacion.admin}.` : '';
+      setAutorizacion(null);
+      flash(`Venta ${data.cod_venta} registrada y enviada a Confirmar venta.${aut} Falta la revisión.`);
     } finally {
       setLoading(false);
     }
@@ -663,10 +680,24 @@ export function NuevaVenta() {
           <button className={UI_CLS.btnTouch} style={btnStyle()} onClick={cancelarVenta} disabled={loading}>
             <i className="ti ti-x" /> Cancelar
           </button>
-          <button className={UI_CLS.btnTouch} style={btnStyle('primary')} onClick={confirmarVenta} disabled={loading || !carrito.length || !clienteSel || !tipoCambio || bajoMinimo.length > 0}>
-            <i className="ti ti-check" />
-            {loading ? 'Registrando…' : `Confirmar venta · Bs ${totalCarrito}`}
-          </button>
+          {bajoMinimo.length > 0 ? (
+            // Precio bajo el Mayor: se puede vender solo con la firma de un Administrador
+            <button
+              className={UI_CLS.btnTouch}
+              style={{ ...btnStyle('primary'), background: '#f5c518', color: '#3a2a00' }}
+              onClick={() => void confirmarVenta()}
+              disabled={loading || !carrito.length || !clienteSel || !tipoCambio}
+              title={`${bajoMinimo.length} producto(s) por debajo del precio Mayor`}
+            >
+              <i className="ti ti-shield-check" />
+              {loading ? 'Registrando…' : `Confirmar venta bajo autorización · Bs ${totalCarrito}`}
+            </button>
+          ) : (
+            <button className={UI_CLS.btnTouch} style={btnStyle('primary')} onClick={() => void confirmarVenta()} disabled={loading || !carrito.length || !clienteSel || !tipoCambio}>
+              <i className="ti ti-check" />
+              {loading ? 'Registrando…' : `Confirmar venta · Bs ${totalCarrito}`}
+            </button>
+          )}
         </div>
       )}
 
@@ -675,7 +706,18 @@ export function NuevaVenta() {
           titulo="Forma de pago"
           total={totalCarrito}
           onConfirmar={registrarVenta}
-          onClose={() => setPidiendoPago(false)}
+          onClose={cerrarPago}
+        />
+      )}
+
+      {pidiendoAutorizacion && (
+        <AutorizacionPrecioModal
+          productos={bajoMinimo.map((i) => ({
+            idFab: i.idFab, codFab: i.codFab, descPro: i.descPro, cantidad: i.cantidad,
+            precio: i.precioUnitario, precioMayor: i.precioBase,
+          }))}
+          onAutorizada={autorizada}
+          onClose={() => setPidiendoAutorizacion(false)}
         />
       )}
 
