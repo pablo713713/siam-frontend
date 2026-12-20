@@ -1,0 +1,137 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.sm {
+  width: 44px;
+  height: 32px;
+}
+
+.lg {
+  width: 58px;
+  height: 42px;
+}
+
+.svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Caballito / galope corriendo: pivota sobre el eje trasero (25, 34) */
+.camion {
+  transform-box: view-box;
+  transform-origin: 25px 34px;
+  animation: correr 0.55s ease-in-out infinite;
+}
+
+/* Ruedas girando rápido */
+.ruedaTrasera {
+  transform-box: view-box;
+  transform-origin: 25px 34px;
+  animation: girar 0.34s linear infinite;
+}
+
+.ruedaDelantera {
+  transform-box: view-box;
+  transform-origin: 48px 34px;
+  animation: girar 0.28s linear infinite;
+}
+
+/* Estelas rojas de velocidad */
+.estela {
+  animation: estelaMover 0.45s ease-out infinite;
+}
+
+.estela1 {
+  animation-delay: 0s;
+}
+
+.estela2 {
+  animation-delay: 0.14s;
+}
+
+.estela3 {
+  animation-delay: 0.28s;
+}
+
+/* Sombra bajo el carro sincronizada con el salto */
+.sombra {
+  transform-box: view-box;
+  transform-origin: 36px 40px;
+  animation: sombraPulso 0.55s ease-in-out infinite;
+}
+
+/* Marcas del asfalto desplazándose hacia atrás */
+.pista {
+  animation: pistaCorrer 0.35s linear infinite;
+}
+
+@keyframes correr {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(-13deg);
+  }
+  50% {
+    transform: translate(1.4px, -2.2px) rotate(-17.5deg);
+  }
+}
+
+@keyframes girar {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes estelaMover {
+  0% {
+    opacity: 0.95;
+    transform: translateX(2.5px);
+  }
+  100% {
+    opacity: 0.15;
+    transform: translateX(-4.5px);
+  }
+}
+
+@keyframes sombraPulso {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 0.58;
+  }
+  50% {
+    transform: scaleX(0.84);
+    opacity: 0.35;
+  }
+}
+
+@keyframes pistaCorrer {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 12;
+  }
+}
+
+/* Respeta la preferencia del sistema de reducir movimiento, dejando el carro en su pose icónica */
+@media (prefers-reduced-motion: reduce) {
+  .camion {
+    animation: none;
+    transform: rotate(-15deg);
+  }
+
+  .ruedaTrasera,
+  .ruedaDelantera,
+  .estela,
+  .sombra,
+  .pista {
+    animation: none;
+  }
+}

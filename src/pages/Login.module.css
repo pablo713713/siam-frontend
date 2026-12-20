@@ -30,20 +30,8 @@
 .logoArea {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 6px;
-}
-
-.logoBars {
-  display: flex;
-  gap: 3px;
-  align-items: flex-end;
-}
-
-.logoBar {
-  width: 4px;
-  background: #D72626;
-  border-radius: 1px;
 }
 
 .logoText {
