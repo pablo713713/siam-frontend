@@ -3,12 +3,16 @@ import api from '../../api/axios';
 import { Modal } from '../ui/Modal';
 import { BRAND, S, btnStyle } from '../ui/tokens';
 import { mensajeError } from '../../utils/errores';
+import type { ClientePerfil } from '../../types';
+import { textoCliente } from '../../utils/clientes';
 
 interface Calificacion { codigo: string; tipoCliente: string; consignacion: string; calificacion: string }
 
 interface Props {
   onClose: () => void;
   onCreado: (codCli: number, nombre: string) => void;
+  /** Con un cliente, el formulario edita sus datos en vez de crear uno nuevo */
+  cliente?: ClientePerfil;
 }
 
 const VACIO = {
@@ -17,9 +21,19 @@ const VACIO = {
   limite_credito: '', acepta_devoluciones: true,
 };
 
-/** Alta de cliente (Administrador). */
-export function NuevoClienteModal({ onClose, onCreado }: Props) {
-  const [v, setV] = useState(VACIO);
+/** Alta y edición de cliente (Administrador). */
+export function NuevoClienteModal({ onClose, onCreado, cliente }: Props) {
+  const editando = !!cliente;
+  const [v, setV] = useState(() => (cliente ? {
+    ...VACIO,
+    nom_cli: textoCliente(cliente.nomCli), ape_cli: textoCliente(cliente.apeCli),
+    razon_social: textoCliente(cliente.razonSocial),
+    tipo_doc: cliente.tipoDocumento === 'NIT' ? 'NIT' : 'CI',
+    num_ci_nit: textoCliente(cliente.numCiNit),
+    telefono: textoCliente(cliente.telDom), celular: textoCliente(cliente.celular2) || textoCliente(cliente.cel),
+    domicilio: textoCliente(cliente.domicilio), email: textoCliente(cliente.email), ciudad: textoCliente(cliente.ciudad),
+    codigo: textoCliente(cliente.codigoCalificacion),
+  } : VACIO));
   const [calificaciones, setCalificaciones] = useState<Calificacion[]>([]);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -33,13 +47,30 @@ export function NuevoClienteModal({ onClose, onCreado }: Props) {
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!v.nom_cli.trim() || !v.ape_cli.trim()) { setError('Nombre y apellido son obligatorios.'); return; }
+    if (!v.nom_cli.trim() || (!editando && !v.ape_cli.trim())) {
+      setError(editando ? 'El nombre es obligatorio.' : 'Nombre y apellido son obligatorios.'); return;
+    }
     const limite = v.limite_credito.trim() === '' ? undefined : Number(v.limite_credito.replace(',', '.'));
     if (limite !== undefined && (!Number.isFinite(limite) || limite < 0)) { setError('El límite de crédito debe ser un número mayor o igual a 0.'); return; }
     setError('');
     setEnviando(true);
     try {
       const opcional = (t: string) => (t.trim() ? t.trim() : undefined);
+      if (cliente) {
+        // Al editar se envían todos los campos: uno vacío borra el dato
+        await api.put(`/clientes/${cliente.codCli}`, {
+          // Sin apellido (clientes antiguos que son empresas) se deja el que tenía
+          nom_cli: v.nom_cli.trim(), ape_cli: opcional(v.ape_cli),
+          razon_social: v.razon_social.trim(),
+          tipo_doc: v.num_ci_nit.trim() ? v.tipo_doc : 'NIN',
+          num_ci_nit: v.num_ci_nit.trim(),
+          telefono: v.telefono.trim(), celular: v.celular.trim(),
+          domicilio: v.domicilio.trim(), email: v.email.trim(), ciudad: v.ciudad.trim(),
+          codigo: v.codigo.trim(),
+        });
+        onCreado(cliente.codCli, `${v.nom_cli} ${v.ape_cli}`.toUpperCase());
+        return;
+      }
       const { data } = await api.post<{ cod_cli: number }>('/clientes', {
         nom_cli: v.nom_cli.trim(), ape_cli: v.ape_cli.trim(),
         razon_social: opcional(v.razon_social),
@@ -53,7 +84,7 @@ export function NuevoClienteModal({ onClose, onCreado }: Props) {
       });
       onCreado(data.cod_cli, `${v.nom_cli} ${v.ape_cli}`.toUpperCase());
     } catch (err) {
-      setError(mensajeError(err, 'No se pudo registrar el cliente.'));
+      setError(mensajeError(err, editando ? 'No se pudieron guardar los cambios.' : 'No se pudo registrar el cliente.'));
     } finally {
       setEnviando(false);
     }
@@ -69,7 +100,8 @@ export function NuevoClienteModal({ onClose, onCreado }: Props) {
   const fila: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 12 };
 
   return (
-    <Modal titulo="Nuevo cliente" icono="ti-user-plus" ancho={640} onClose={enviando ? undefined : onClose}>
+    <Modal titulo={editando ? 'Editar información del cliente' : 'Nuevo cliente'} icono={editando ? 'ti-user-edit' : 'ti-user-plus'}
+      ancho={640} onClose={enviando ? undefined : onClose}>
       {error && <div style={S.errorBanner} role="alert">{error}</div>}
       <form onSubmit={guardar} autoComplete="off">
         <div style={fila}>
@@ -95,7 +127,7 @@ export function NuevoClienteModal({ onClose, onCreado }: Props) {
           {campo('email', 'Correo', { maxLength: 50, type: 'email' })}
         </div>
         <div style={fila}>
-          {campo('domicilio', 'Domicilio', { maxLength: 255 })}
+          {campo('domicilio', 'Ubicación de la tienda', { maxLength: 255 })}
           {campo('ciudad', 'Ciudad', { maxLength: 50 })}
         </div>
         <div style={fila}>
@@ -108,20 +140,24 @@ export function NuevoClienteModal({ onClose, onCreado }: Props) {
               ))}
             </select>
           </div>
-          {campo('limite_credito', 'Límite de crédito (Bs)', { inputMode: 'decimal', placeholder: 'Sin crédito' })}
+          {!editando && campo('limite_credito', 'Límite de crédito (Bs)', { inputMode: 'decimal', placeholder: 'Sin crédito' })}
         </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, marginBottom: 16 }}>
-          <input type="checkbox" checked={v.acepta_devoluciones} disabled={enviando}
-            onChange={(e) => set('acepta_devoluciones', e.target.checked)} />
-          Acepta devoluciones
-        </label>
+        {!editando && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, marginBottom: 16 }}>
+            <input type="checkbox" checked={v.acepta_devoluciones} disabled={enviando}
+              onChange={(e) => set('acepta_devoluciones', e.target.checked)} />
+            Acepta devoluciones
+          </label>
+        )}
         <p style={{ fontSize: 11, color: BRAND.gray600, margin: '0 0 12px' }}>
-          El cliente queda registrado en tu sucursal (tu empresa). El CI/NIT no puede repetirse.
+          {editando
+            ? 'El límite de crédito y las devoluciones se cambian en “Configuraciones del cliente”. El CI/NIT no puede repetirse.'
+            : 'El cliente queda registrado en tu sucursal (tu empresa). El CI/NIT no puede repetirse.'}
         </p>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <button type="button" style={btnStyle('ghost')} onClick={onClose} disabled={enviando}>Cancelar</button>
           <button type="submit" style={btnStyle('primary')} disabled={enviando}>
-            <i className="ti ti-device-floppy" /> {enviando ? 'Guardando…' : 'Registrar cliente'}
+            <i className="ti ti-device-floppy" /> {enviando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Registrar cliente'}
           </button>
         </div>
       </form>

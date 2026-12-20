@@ -7,6 +7,7 @@ export const TIPO_TRASPASO_TEXTO: Record<TipoTraspaso, string> = {
   INGRESO_TIENDA: 'Ingreso a tienda',
   ENTRE_ALMACENES: 'Entre almacenes',
   DEVOLUCION: 'Devolución a almacén',
+  EXTERNO: 'Traspaso externo',
 };
 
 export const ESTADO_TRASPASO_TEXTO: Record<EstadoTraspaso, string> = {

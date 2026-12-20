@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { ID_SIDEBAR } from './Sidebar';
 import css from './Topbar.module.css';
+import { CarritoTopbar } from './CarritoTopbar';
 
 const ROUTE_LABELS: Record<string, string> = {
   '/dashboard':   'Dashboard',
@@ -14,6 +15,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/kardex':      'Kardex',
   '/productos/movimientos': 'Movimientos de Almacén',
   '/productos/historial':   'Historial de Productos',
+  '/productos/registro':    'Registro de productos',
   '/productos/traspasos':   'Historial de Traspasos',
   '/clientes':    'Gestion de Clientes',
   '/ventas/nueva':'Nueva Venta',
@@ -21,7 +23,11 @@ const ROUTE_LABELS: Record<string, string> = {
   '/ventas':'Ventas Realizadas',
   '/creditos':'Creditos de Clientes',
   '/creditos/abiertos':'Creditos Abiertos',
+  '/creditos/realizados':'Créditos realizados',
   '/devoluciones':'Devoluciones',
+  '/pagos-qr':    'Pagos por QR',
+  '/importaciones': 'Importaciones',
+  '/admin/almacenes': 'Almacenes',
 };
 
 /** Título de la barra superior. Solo lectura: no interviene en la navegación. */
@@ -51,6 +57,8 @@ export function Topbar({ menuAbierto = false, onAlternarMenu, hamburguesaRef }: 
   const initials = usuario
     ? `${usuario.nombre?.[0] ?? ''}${usuario.apellido?.[0] ?? ''}`.toUpperCase()
     : '?';
+
+  const puedeVender = usuario?.roles?.some((r) => r === 'Vendedor' || r === 'Administrador') ?? false;
 
   const pageLabel = tituloDeRuta(pathname);
 
@@ -86,6 +94,7 @@ export function Topbar({ menuAbierto = false, onAlternarMenu, hamburguesaRef }: 
       <span className={css.pageTitle}>{pageLabel}</span>
 
       <div className={css.userArea}>
+        {puedeVender && <CarritoTopbar />}
         <div className={css.avatar}>{initials}</div>
         <span className={css.userName}>{usuario?.alias}</span>
         <button

@@ -4,6 +4,7 @@ import api from '../api/axios';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import { TableWrap } from '../components/ui/TableWrap';
 import { Pagination } from '../components/ui/Pagination';
+import { fechaLocalISO } from '../utils/fechas';
 
 export interface VentaResumen {
   codVenta: string;
@@ -14,6 +15,8 @@ export interface VentaResumen {
   tipoVenta: string;
   descuento: number;
   codUsu: string;
+  /** Nombre y apellido del vendedor. */
+  nomVendedor?: string | null;
   nomCliente: string | null;
   apeCliente: string | null;
   razonSocial: string | null;
@@ -59,7 +62,7 @@ export const fmtDateTime = (d: string) => {
   return isNaN(date.getTime()) ? d : date.toLocaleString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-export const todayISO = () => new Date().toISOString().split('T')[0];
+export const todayISO = () => fechaLocalISO();
 
 export const addDays = (date: Date, days: number) => {
   const d = new Date(date);
@@ -67,13 +70,14 @@ export const addDays = (date: Date, days: number) => {
   return d;
 };
 
-export const isoDate = (d: Date) => d.toISOString().split('T')[0];
+export const isoDate = (d: Date) => fechaLocalISO(d);
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const DIAS = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do'];
 
 export function estadoBadge(estado: string) {
-  if (estado === 'C') return <span style={badgeStyle('green')}>Completada</span>;
+  // 'D' es como el sistema anterior guardaba sus ventas terminadas
+  if (estado === 'C' || estado === 'D') return <span style={badgeStyle('green')}>Completada</span>;
   if (estado === 'A') return <span style={badgeStyle('red')}>Anulada</span>;
   if (estado === 'P') return <span style={badgeStyle('gray')}>Pendiente</span>;
   return <span style={badgeStyle('gray')}>{estado}</span>;
@@ -377,7 +381,7 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
                       detalle.numCiNit ? ['CI / NIT', detalle.numCiNit] : null,
                       detalle.descuento > 0 ? ['Descuento', `${detalle.descuento}%`] : null,
                       detalle.obs ? ['Observación', detalle.obs] : null,
-                      ['Vendedor', detalle.codUsu],
+                      ['Vendedor', detalle.nomVendedor || detalle.codUsu],
                     ] as ([string, string] | null)[]).filter((row): row is [string, string] => row !== null).map(([label, value]) => (
                       <tr key={label}>
                         <td style={{ ...S.td, color: BRAND.gray600, fontWeight: 600, width: 130, fontSize: 12 }}>{label}</td>
@@ -525,7 +529,8 @@ export function VentasRealizadas() {
     setLoading(true);
     setError('');
     try {
-      const params: Record<string, string | number> = { page: p, limit: 200, estado: 'C,A' };
+      // C = confirmada en SIAM, D = venta terminada del sistema anterior, A = anulada
+      const params: Record<string, string | number> = { page: p, limit: 200, estado: 'C,D,A' };
       if (d) params.fecha = d;
       if (h) params.fecha_fin = h;
       const { data } = await api.get('/ventas', { params });
@@ -553,8 +558,9 @@ export function VentasRealizadas() {
     cargar(1, '', '');
   };
 
-  const totalVentas = ventas.reduce((s, v) => s + (v.estado === 'C' ? Number(v.total) : 0), 0);
-  const ventasActivas = ventas.filter(v => v.estado === 'C').length;
+  const completada = (v: VentaResumen) => v.estado === 'C' || v.estado === 'D';
+  const totalVentas = ventas.reduce((s, v) => s + (completada(v) ? Number(v.total) : 0), 0);
+  const ventasActivas = ventas.filter(completada).length;
 
   const labelFecha = desde && hasta
     ? desde === hasta ? `${desde}` : `${desde} → ${hasta}`

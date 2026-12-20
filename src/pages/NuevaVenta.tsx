@@ -2,11 +2,23 @@ import { useState, useRef, useEffect } from 'react';
 import api from '../api/axios';
 import { BRAND, S, btnStyle, UI_CLS } from '../components/ui/tokens';
 import { TableWrap } from '../components/ui/TableWrap';
-import type { ClienteVenta, Producto } from '../types';
+import type { ClienteVenta } from '../types';
+import { fmtBs, precioBaseBs, useDolarParalelo } from '../utils/precios';
+import { PrecioEnteroInput } from '../components/ui/PrecioEnteroInput';
+import { EVENTO_PARA_VENTA, VENTA_EN_REVISION, tomarProductosParaVenta, type ProductoCarrito } from '../utils/carritoBusqueda';
+import { FormaPagoModal, type Pago } from '../components/ventas/FormaPagoModal';
+import { RevisionModal } from '../components/ventas/RevisionModal';
+import { AutorizacionPrecioModal, type AutorizacionPrecio } from '../components/ventas/AutorizacionPrecioModal';
+import { imprimirBoletaVenta } from '../utils/boletaVenta';
+import { mensajeError } from '../utils/errores';
+import { IconoCarritoMas } from '../components/ui/Iconos';
+import { useAlCambiarStock } from '../utils/eventosStock';
+import { useNavigate } from 'react-router-dom';
+import { COD_SUC_PRINCIPAL as COD_SUC_MOTORZONE } from '../utils/almacenes';
 
 const COD_CLI_OCASIONAL = 1;
-const COD_SUC_MOTORZONE = '00011';
-const STORAGE_KEY = 'siam_carrito';
+// v2: los precios del carrito se guardan en Bs enteros (antes en USD)
+const STORAGE_KEY = 'siam_carrito_v2';
 const STORAGE_CLI = 'siam_cliente_venta';
 
 interface StockAlmacen {
@@ -27,8 +39,11 @@ interface ItemCarrito {
   codFab: string;
   descPro: string;
   cantidad: number;
+  /** Precio de venta en Bs (entero). */
   precioUnitario: number;
-  precioOriginal: number;
+  /** Precio Mayor en Bs redondeado hacia arriba: base del carrito y mínimo. */
+  precioBase: number;
+  /** cantidad × precioUnitario, en Bs. */
   importe: number;
   stockMotorZone: number;
   totalStock: number;
@@ -38,69 +53,118 @@ interface ItemCarrito {
   pmayPro: number;
 }
 
+/** Venta ya registrada que espera la revisión (se guarda en el navegador). */
+interface VentaHecha {
+  codVenta: string;
+  total: number;
+  pagoQr: string | null;
+}
+
+function leerVentaHecha(): VentaHecha | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(VENTA_EN_REVISION) ?? 'null') as VentaHecha | null;
+    return v?.codVenta ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function nuevoItem(p: ProductoCarrito, stock: StockFab, tipoCambio: number | null): ItemCarrito {
+  const base = precioBaseBs(p, tipoCambio);
+  return {
+    idFab: p.idFab!,
+    codFab: p.codFab ?? '',
+    descPro: p.descPro,
+    cantidad: 1,
+    precioUnitario: base,
+    precioBase: base,
+    importe: base,
+    stockMotorZone: stock.stockMotorZone,
+    totalStock: stock.totalStock,
+    stockPorAlmacen: stock.porAlmacen,
+    plisPro: p.plisPro ?? 0,
+    pminPro: p.pminPro ?? 0,
+    pmayPro: p.pmayPro ?? 0,
+  };
+}
+
 export function NuevaVenta() {
 
   const [clienteSel, setClienteSel] = useState<ClienteVenta | null>(() => {
     try { return JSON.parse(localStorage.getItem(STORAGE_CLI) ?? 'null'); } catch { return null; }
   });
   const [carrito, setCarrito] = useState<ItemCarrito[]>(() => {
+    localStorage.removeItem('siam_carrito'); // carrito antiguo, con precios en USD
     try { return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]'); } catch { return []; }
   });
-  const [tipoCambio, setTipoCambio] = useState<number>(1);
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(carrito)); }, [carrito]);
   useEffect(() => { localStorage.setItem(STORAGE_CLI, JSON.stringify(clienteSel)); }, [clienteSel]);
 
-  // Cargar tipo de cambio paralelo
-  useEffect(() => {
-    api.get('/ventas/dolar-paralelo/vigente')
-      .then(({ data }) => setTipoCambio(Number(data.tipoCambio) || 1))
-      .catch(() => setTipoCambio(1));
-  }, []);
+  // Precio base (Mayor en Bs) según el dólar paralelo vigente. Si cambia el
+  // dólar, el precio que seguía la base se actualiza y nunca queda bajo el mínimo.
+  const tcRef = useRef<number | null>(null);
+  const recalcularBases = (tc: number) => {
+    tcRef.current = tc;
+    setCarrito((prev) => {
+      let cambio = false;
+      const sig = prev.map((it) => {
+        const base = precioBaseBs(it, tc);
+        if (base === it.precioBase) return it;
+        cambio = true;
+        const sigueBase = it.precioUnitario === it.precioBase || it.precioUnitario < base;
+        const precio = sigueBase ? base : it.precioUnitario;
+        return { ...it, precioBase: base, precioUnitario: precio, importe: precio * it.cantidad };
+      });
+      return cambio ? sig : prev;
+    });
+  };
+  const { tipoCambio, error: errorTc } = useDolarParalelo(recalcularBases);
 
-  // Producto pendiente desde búsqueda
-  useEffect(() => {
-    const pendiente = localStorage.getItem('siam_producto_pendiente');
-    if (!pendiente) return;
-    localStorage.removeItem('siam_producto_pendiente');
-    const p: Producto = JSON.parse(pendiente);
-    if (!p.idFab || !p.plisPro) return;
-    if (carrito.find((i) => i.idFab === p.idFab)) return;
-    api.get<StockFab>(`/productos/stock-fab/${p.idFab}`).then(({ data }) => {
-      setCarrito((prev) => [...prev, {
-        idFab: p.idFab!,
-        codFab: p.codFab ?? '',
-        descPro: p.descPro,
-        cantidad: 1,
-        precioUnitario: p.plisPro!,
-        precioOriginal: p.plisPro!,
-        importe: p.plisPro!,
-        stockMotorZone: data.stockMotorZone,
-        totalStock: data.totalStock,
-        stockPorAlmacen: data.porAlmacen,
-        plisPro: p.plisPro ?? 0,
-        pminPro: p.pminPro ?? 0,
-        pmayPro: p.pmayPro ?? 0,
-      }]);
-    }).catch(() => {});
-  }, []);
 
   const [queryCliente, setQueryCliente]       = useState('');
   const [clienteResults, setClienteResults]   = useState<ClienteVenta[]>([]);
   const [loadingCliente, setLoadingCliente]   = useState(false);
-  const [queryProducto, setQueryProducto]     = useState('');
-  const [productoResults, setProductoResults] = useState<Producto[]>([]);
-  const [loadingProducto, setLoadingProducto] = useState(false);
   const [loading, setLoading]                 = useState(false);
   const [msg, setMsg]                         = useState<{ text: string; type: 'ok' | 'err' } | null>(null);
+  // Flujo al confirmar: forma de pago → venta registrada → boleta / revisión → nueva venta
+  const [ventaHecha, setVentaHecha]           = useState<VentaHecha | null>(leerVentaHecha);
+  const [pidiendoPago, setPidiendoPago]       = useState(false);
+  // Venta bajo el precio Mayor: firma del Administrador, solo mientras se elige la forma de pago
+  const [pidiendoAutorizacion, setPidiendoAutorizacion] = useState(false);
+  const [autorizacion, setAutorizacion]       = useState<{ datos: AutorizacionPrecio; admin: string } | null>(null);
+  const [revisando, setRevisando]             = useState(false);
+  const [imprimiendo, setImprimiendo]         = useState(false);
   const [expandedStock, setExpandedStock]     = useState<number | null>(null);
-  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navigate = useNavigate();
   const debounceCliente = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flash = (text: string, type: 'ok' | 'err' = 'ok') => {
     setMsg({ text, type });
     setTimeout(() => setMsg(null), 5000);
   };
+
+  // Productos que llegan desde el carrito de la barra superior ("Realizar venta").
+  // La pantalla sigue montada al navegar, así que se escucha el aviso además de
+  // revisar al montar. El precio base se completa al llegar el dólar paralelo.
+  useEffect(() => {
+    const recibir = () => {
+      const productos = tomarProductosParaVenta().filter((p) => p.idFab && (p.pmayPro || p.plisPro));
+      if (productos.length === 0) return;
+      Promise.all(productos.map((p) =>
+        api.get<StockFab>(`/productos/stock-fab/${p.idFab}`)
+          .then(({ data }) => nuevoItem(p, data, tcRef.current))
+          .catch(() => null),
+      )).then((nuevos) => {
+        const ok = nuevos.filter((n): n is ItemCarrito => n !== null);
+        setCarrito((prev) => [...prev, ...ok.filter((n) => !prev.some((i) => i.idFab === n.idFab))]);
+        if (ok.length < nuevos.length) flash('No se pudo obtener el stock de algunos productos; vuelve a agregarlos.', 'err');
+      });
+    };
+    recibir();
+    window.addEventListener(EVENTO_PARA_VENTA, recibir);
+    return () => window.removeEventListener(EVENTO_PARA_VENTA, recibir);
+  }, []);
 
   const buscarCliente = async (val: string) => {
     if (debounceCliente.current) clearTimeout(debounceCliente.current);
@@ -131,48 +195,6 @@ export function NuevaVenta() {
     }
   };
 
-  const handleProductoChange = (val: string) => {
-    setQueryProducto(val);
-    if (debounce.current) clearTimeout(debounce.current);
-    if (!val.trim()) { setProductoResults([]); return; }
-    setLoadingProducto(true);
-    debounce.current = setTimeout(async () => {
-      try {
-        const { data } = await api.get('/productos/search', { params: { q: val.trim(), limit: 8 } });
-        setProductoResults(Array.isArray(data.data) ? data.data : []);
-      } catch { setProductoResults([]); }
-      finally { setLoadingProducto(false); }
-    }, 400);
-  };
-
-  const agregarAlCarrito = async (p: Producto) => {
-    if (!p.idFab || !p.plisPro) return;
-    if (carrito.find((i) => i.idFab === p.idFab)) {
-      flash('Este producto ya está en el carrito.', 'err');
-      setQueryProducto(''); setProductoResults([]);
-      return;
-    }
-    try {
-      const { data } = await api.get<StockFab>(`/productos/stock-fab/${p.idFab}`);
-      setCarrito((prev) => [...prev, {
-        idFab: p.idFab!,
-        codFab: p.codFab ?? '',
-        descPro: p.descPro,
-        cantidad: 1,
-        precioUnitario: p.plisPro!,
-        precioOriginal: p.plisPro!,
-        importe: p.plisPro!,
-        stockMotorZone: data.stockMotorZone,
-        totalStock: data.totalStock,
-        stockPorAlmacen: data.porAlmacen,
-        plisPro: p.plisPro ?? 0,
-        pminPro: p.pminPro ?? 0,
-        pmayPro: p.pmayPro ?? 0,
-      }]);
-    } catch { flash('Error al obtener stock.', 'err'); }
-    setQueryProducto(''); setProductoResults([]);
-  };
-
   const cambiarCantidad = (idFab: number, nuevaCantidad: number) => {
     if (nuevaCantidad < 1) return;
     setCarrito((prev) => prev.map((item) => {
@@ -185,16 +207,12 @@ export function NuevaVenta() {
     }));
   };
 
-  const cambiarPrecio = (idFab: number, nuevoPrecioBS: number) => {
-    if (nuevoPrecioBS < 0) return;
-    const nuevoPrecioUSD = tipoCambio > 0 ? nuevoPrecioBS / tipoCambio : 0;
+  // Precio en Bs, solo enteros
+  const cambiarPrecio = (idFab: number, nuevoPrecio: number) => {
+    const precio = Math.max(0, Math.floor(nuevoPrecio));
     setCarrito((prev) => prev.map((item) => {
       if (item.idFab !== idFab) return item;
-      return {
-        ...item,
-        precioUnitario: nuevoPrecioUSD,
-        importe: item.cantidad * nuevoPrecioUSD,
-      };
+      return { ...item, precioUnitario: precio, importe: item.cantidad * precio };
     }));
   };
 
@@ -209,16 +227,50 @@ export function NuevaVenta() {
   };
 
   const totalCarrito = carrito.reduce((sum, i) => sum + i.importe, 0);
-  const totalOriginal = carrito.reduce((sum, i) => sum + i.precioOriginal * i.cantidad, 0);
-  const descPct = totalOriginal > 0
-    ? ((totalCarrito - totalOriginal) / totalOriginal * 100).toFixed(1)
+  // El ajuste en % se mide sobre el precio Mayor (la base del carrito)
+  const totalBase = carrito.reduce((sum, i) => sum + i.precioBase * i.cantidad, 0);
+  const descPct = totalBase > 0
+    ? ((totalCarrito - totalBase) / totalBase * 100).toFixed(1)
     : '0.0';
-  const descColor = Number(descPct) > 0 ? BRAND.gray600 : Number(descPct) < 0 ? '#1a7a40' : BRAND.red;
+  const descColor = Number(descPct) > 0 ? '#1a7a40' : Number(descPct) < 0 ? BRAND.red : BRAND.gray600;
+  const bajoMinimo = carrito.filter((i) => i.precioUnitario < i.precioBase);
+
+  // ── Stock en tiempo real ──
+  // El stock de cada producto se leía solo al agregarlo. Ahora se vuelve a leer
+  // tras un traspaso (en esta u otra pestaña), al volver a esta pantalla o a la
+  // ventana, cada 20 s mientras haya productos, y justo antes de confirmar.
+  const carritoRef = useRef(carrito);
+  useEffect(() => { carritoRef.current = carrito; });
+  const refrescarStock = async (): Promise<ItemCarrito[] | null> => {
+    const ids = carritoRef.current.map((i) => i.idFab);
+    if (ids.length === 0) return null;
+    const resultados = await Promise.all(ids.map((id) =>
+      api.get<StockFab>(`/productos/stock-fab/${id}`).then(({ data }) => data).catch(() => null),
+    ));
+    const porId = new Map(resultados.filter((r): r is StockFab => r !== null).map((r) => [Number(r.idFab), r]));
+    if (porId.size === 0) return null;
+    const actualizar = (lista: ItemCarrito[]) => lista.map((it) => {
+      const st = porId.get(it.idFab);
+      return st
+        ? { ...it, stockMotorZone: st.stockMotorZone, totalStock: st.totalStock, stockPorAlmacen: st.porAlmacen }
+        : it;
+    });
+    setCarrito((prev) => actualizar(prev));
+    return actualizar(carritoRef.current);
+  };
+  useAlCambiarStock(() => { void refrescarStock(); }, {
+    ruta: '/ventas/nueva',
+    cadaMs: 20000,
+    activo: carrito.length > 0,
+  });
 
   const confirmarVenta = async () => {
     if (!clienteSel) { flash('Seleccioná un cliente.', 'err'); return; }
     if (!carrito.length) { flash('El carrito está vacío.', 'err'); return; }
-    for (const item of carrito) {
+    // Se valida con el stock de este momento (pudo haber un traspaso recién)
+    const frescos = await refrescarStock();
+    if (!tipoCambio) { flash(errorTc || 'Cargando el dólar paralelo…', 'err'); return; }
+    for (const item of frescos ?? carrito) {
       // Solo se vende desde MOTOR ZONE: lo que esté en otros almacenes
       // debe traspasarse antes (Movimientos → Traspaso, salida a venta).
       if (item.cantidad > item.stockMotorZone) {
@@ -230,9 +282,32 @@ export function NuevaVenta() {
         return;
       }
     }
+    // Algún precio bajo el Mayor: primero firma un Administrador
+    setAutorizacion(null);
+    if (bajoMinimo.length) { setPidiendoAutorizacion(true); return; }
+    // La venta se registra recién al elegir la forma de pago (FormaPagoModal)
+    setPidiendoPago(true);
+  };
+
+  const autorizada = (datos: AutorizacionPrecio, admin: string) => {
+    setAutorizacion({ datos, admin });
+    setPidiendoAutorizacion(false);
+    setPidiendoPago(true);
+  };
+
+  // La firma vale solo para esta forma de pago: al cerrar, se pide de nuevo
+  const cerrarPago = () => {
+    setPidiendoPago(false);
+    setAutorizacion(null);
+  };
+
+  // Registra la preventa con la forma de pago. Si falla, el modal muestra el error
+  // y se puede elegir otra forma de pago: no se registra nada.
+  const registrarVenta = async (pago: Pago) => {
+    if (!clienteSel || !tipoCambio) return;
     setLoading(true);
     try {
-      const { data } = await api.post('/ventas', {
+      const { data } = await api.post<{ cod_venta: string; total: number; pagoQr: string | null }>('/ventas', {
         cod_cli: clienteSel.codCli,
         cod_suc: COD_SUC_MOTORZONE,
         factura: false,
@@ -243,33 +318,110 @@ export function NuevaVenta() {
           id_fab: i.idFab,
           cod_fab: i.codFab,
           cantidad: i.cantidad,
-          precio_venta: i.precioUnitario * tipoCambio,
-          prec_lista: i.precioOriginal * tipoCambio,
+          precio_venta: i.precioUnitario,
+          prec_lista: Math.round(i.plisPro * tipoCambio * 100) / 100,
           existencia: i.cantidad,
         })),
+        pago,
+        ...(autorizacion ? { autorizacion: autorizacion.datos } : {}),
       });
-      flash(`Venta ${data.cod_venta} enviada a Confirmar Venta.`);
-      setCarrito([]);
-      setClienteSel(null);
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(STORAGE_CLI);
-    } catch (err: unknown) {
-      const m = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      flash(m ?? 'Error al registrar la venta.', 'err');
+      const hecha: VentaHecha = { codVenta: data.cod_venta, total: Number(data.total), pagoQr: data.pagoQr ?? null };
+      // La pantalla no se limpia: queda bloqueada hasta que se haga la revisión
+      localStorage.setItem(VENTA_EN_REVISION, JSON.stringify(hecha));
+      setVentaHecha(hecha);
+      setPidiendoPago(false);
+      const aut = autorizacion ? ` Precio bajo el Mayor autorizado por ${autorizacion.admin}.` : '';
+      setAutorizacion(null);
+      flash(`Venta ${data.cod_venta} registrada y enviada a Confirmar venta.${aut} Falta la revisión.`);
     } finally {
       setLoading(false);
     }
   };
 
+  const limpiarPantalla = () => {
+    setCarrito([]);
+    setClienteSel(null);
+    setVentaHecha(null);
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_CLI);
+    localStorage.removeItem(VENTA_EN_REVISION);
+  };
+
+  const ventaRevisada = (codVenta: string, revisor: string) => {
+    setRevisando(false);
+    limpiarPantalla();
+    flash(revisor ? `Venta ${codVenta} revisada por ${revisor}. Lista para una nueva venta.` : `La venta ${codVenta} ya estaba revisada. Lista para una nueva venta.`);
+  };
+
+  const imprimirBoleta = async () => {
+    if (!ventaHecha) return;
+    setImprimiendo(true);
+    try {
+      await imprimirBoletaVenta(ventaHecha.codVenta);
+    } catch (err) {
+      flash(mensajeError(err, 'No se pudo imprimir la boleta.'), 'err');
+    } finally {
+      setImprimiendo(false);
+    }
+  };
+
+  // Al abrir la pantalla con una venta pendiente de revisión (p. ej. tras recargar),
+  // si ya se revisó o se anuló, se libera la pantalla.
+  useEffect(() => {
+    const pendiente = leerVentaHecha();
+    if (!pendiente) return;
+    api.get<{ revisadoPor?: string | null; estado: string }>(`/ventas/${pendiente.codVenta}`)
+      .then(({ data }) => {
+        if (data.revisadoPor) ventaRevisada(pendiente.codVenta, data.revisadoPor);
+        else if (data.estado === 'A') { limpiarPantalla(); flash(`La venta ${pendiente.codVenta} fue anulada.`, 'err'); }
+      })
+      .catch(() => { /* sin conexión: sigue pidiendo la revisión */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const cancelarVenta = () => {
+    if (ventaHecha) return;
     setCarrito([]);
     setClienteSel(null);
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(STORAGE_CLI);
   };
 
+  const unidades = carrito.reduce((s, i) => s + i.cantidad, 0);
+
   return (
     <div>
+      {/* Venta registrada: boleta y revisión. La pantalla se libera al revisar. */}
+      {ventaHecha && (
+        <div style={{
+          ...S.card, borderLeft: `4px solid ${ventaHecha.pagoQr ? '#d9a400' : '#1a7a40'}`,
+          background: ventaHecha.pagoQr ? '#fffbea' : '#f3fbf6',
+        }} role="status">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: BRAND.black }}>
+                <i className="ti ti-circle-check" aria-hidden="true" style={{ color: '#1a7a40' }} /> Venta{' '}
+                <span style={{ fontFamily: 'monospace' }}>{ventaHecha.codVenta}</span> registrada · Bs {ventaHecha.total}
+              </div>
+              <div style={{ fontSize: 12, color: BRAND.gray600, marginTop: 4 }}>
+                {ventaHecha.pagoQr ? <>Pagada por <strong>QR</strong> a la cuenta de <strong>{ventaHecha.pagoQr}</strong>. </> : <>Pago en <strong>efectivo</strong>. </>}
+                Ya está en Confirmar venta. Para empezar otra venta falta la <strong>revisión</strong>.
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button style={btnStyle('secondary')} onClick={() => void imprimirBoleta()} disabled={imprimiendo}>
+                <i className="ti ti-printer" aria-hidden="true" /> {imprimiendo ? 'Preparando…' : 'Imprimir boleta'}
+              </button>
+              <button style={btnStyle('primary')} onClick={() => setRevisando(true)}>
+                <i className="ti ti-checklist" aria-hidden="true" /> Realizar revisión
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mientras espera la revisión, la venta no se puede modificar */}
+      <fieldset disabled={!!ventaHecha} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       {/* Cliente */}
       <div style={S.card}>
         <div style={S.cardTitle}>Cliente</div>
@@ -328,32 +480,21 @@ export function NuevaVenta() {
         )}
       </div>
 
-      {/* Buscador productos */}
-      <div style={S.card}>
-        <div style={S.cardTitle}>Agregar productos</div>
-        <div style={{ position: 'relative' }}>
-          <input style={S.input} value={queryProducto}
-            onChange={(e) => handleProductoChange(e.target.value)}
-            placeholder="Buscar por nombre, código, marca..."
-          />
-          {loadingProducto && <div style={{ padding: '8px 12px', fontSize: 12, color: BRAND.gray600 }}>Buscando…</div>}
-          {productoResults.length > 0 && (
-            <div style={{ position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0, background: BRAND.white, border: `1px solid ${BRAND.gray200}`, borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.10)', zIndex: 200, maxHeight: 320, overflowY: 'auto' }}>
-              {productoResults.map((p) => (
-                <div key={p.idFab} style={{ padding: '10px 14px', borderBottom: `1px solid ${BRAND.gray200}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.codFab}</div>
-                    <div style={{ fontSize: 11, color: BRAND.gray600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.descPro} · {p.marca ?? '—'} · <strong>${p.plisPro?.toFixed(2) ?? '—'}</strong></div>
-                  </div>
-                  <button style={btnStyle('primary')} onClick={() => agregarAlCarrito(p)} disabled={!p.plisPro || !p.idFab}>
-                    <i className="ti ti-plus" /> Agregar
-                  </button>
-                </div>
-              ))}
+      {/* Los productos llegan desde el carrito de Búsqueda avanzada */}
+      {carrito.length === 0 && (
+        <div style={{ ...S.card, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+          <div>
+            <div style={S.cardTitle}>Productos</div>
+            <div style={{ fontSize: 13, color: BRAND.gray600 }}>
+              Agrega productos en <strong>Búsqueda avanzada</strong> con el ícono <span style={{ display: 'inline-block', verticalAlign: 'middle' }}><IconoCarritoMas size={16} /></span> y
+              luego presiona <strong>Realizar venta</strong> en el carrito de arriba.
             </div>
-          )}
+          </div>
+          <button style={btnStyle('secondary')} onClick={() => navigate('/busqueda')}>
+            <i className="ti ti-search" aria-hidden="true" /> Ir a Búsqueda avanzada
+          </button>
         </div>
-      </div>
+      )}
 
       {/* Carrito */}
       {carrito.length > 0 && (
@@ -367,16 +508,16 @@ export function NuevaVenta() {
                   <th style={{ ...S.th, textAlign: 'center', width: 140 }}>Cantidad</th>
                   <th style={{ ...S.th, textAlign: 'right' }}>Precio Unit. Bs</th>
                   <th style={{ ...S.th, textAlign: 'right' }}>Precios Bs</th>
-                  <th style={{ ...S.th, textAlign: 'right' }}>Importe $</th>
+                  <th style={{ ...S.th, textAlign: 'right' }}>Importe Bs</th>
                   <th style={S.th}></th>
                 </tr>
               </thead>
               <tbody>
                 {carrito.map((item) => {
-                  const descItem = item.precioOriginal > 0
-                    ? ((item.precioUnitario - item.precioOriginal) / item.precioOriginal * 100).toFixed(1)
+                  const descItem = item.precioBase > 0
+                    ? ((item.precioUnitario - item.precioBase) / item.precioBase * 100).toFixed(1)
                     : '0.0';
-                  const descItemColor = Number(descItem) > 0 ? BRAND.gray600 : Number(descItem) < 0 ?  BRAND.red:'#1a7a40';
+                  const descItemColor = Number(descItem) > 0 ? '#1a7a40' : Number(descItem) < 0 ? BRAND.red : BRAND.gray600;
 
                   return (
                     <>
@@ -415,29 +556,27 @@ export function NuevaVenta() {
 
                         {/* Precio editable + desc% por item */}
                         <td style={{ ...S.td, textAlign: 'right' }}>
-                          <input
-                            type="number"
-                            min={0}
-                            step="0.01"
-                            value={(item.precioUnitario * tipoCambio).toFixed(2)}
-                            onChange={(e) => cambiarPrecio(item.idFab, Number(e.target.value))}
-                            style={{ width: 90, textAlign: 'right', fontWeight: 600, fontSize: 13, border: `1px solid ${BRAND.gray200}`, borderRadius: 4, padding: '3px 6px', fontFamily: 'inherit' }}
+                          <PrecioEnteroInput
+                            valor={item.precioUnitario}
+                            minimo={item.precioBase}
+                            onChange={(n) => cambiarPrecio(item.idFab, n)}
+                            ariaLabel={`Precio de ${item.descPro}`}
                           />
-                          <div style={{ fontSize: 10, color: descItemColor, marginTop: 2, fontWeight: 600 }}>
-                            desc: {Number(descItem) > 0 ? '+' : ''}{descItem}%
+                          <div style={{ fontSize: 10, color: descItemColor, marginTop: 2, fontWeight: 600 }} title="Ajuste sobre el precio Mayor">
+                            {Number(descItem) > 0 ? '+' : ''}{descItem}% s/ Mayor
                           </div>
                         </td>
 
                         {/* Precios Bs — no editables */}
                         <td style={{ ...S.td, textAlign: 'right' }}>
                           <div style={{ fontSize: 11, color: BRAND.gray600 }}>
-                            <div>Lista: <strong>Bs {(item.plisPro * tipoCambio).toFixed(2)}</strong></div>
-                            <div>Mayor: <strong>Bs {(item.pmayPro * tipoCambio).toFixed(2)}</strong></div>
-                            <div>Min: <strong>Bs {(item.pminPro * tipoCambio).toFixed(2)}</strong></div>
+                            <div>Lista: <strong>{fmtBs(item.plisPro, tipoCambio)}</strong></div>
+                            <div>Mayor: <strong>{fmtBs(item.pmayPro, tipoCambio)}</strong></div>
+                            <div>Min: <strong>{fmtBs(item.pminPro, tipoCambio)}</strong></div>
                           </div>
                         </td>
 
-                        <td style={{ ...S.td, textAlign: 'right', fontWeight: 700, color: BRAND.black }}>Bs {(item.importe * tipoCambio).toFixed(2)}</td>
+                        <td style={{ ...S.td, textAlign: 'right', fontWeight: 700, color: BRAND.black }}>Bs {item.importe}</td>
                         <td style={S.td}>
                           {/* Quitar del carrito: basurero, neutro por defecto y
                               rojo solo al hover (el rojo fijo se leía como
@@ -509,16 +648,24 @@ export function NuevaVenta() {
           {/* Total + desc% global */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 24, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${BRAND.gray200}`, flexWrap: 'wrap', rowGap: 12 }}>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 11, color: BRAND.gray600, fontWeight: 600, textTransform: 'uppercase' }}>Desc%</div>
+              <div style={{ fontSize: 11, color: BRAND.gray600, fontWeight: 600, textTransform: 'uppercase' }}>Ajuste s/ Mayor</div>
               <div style={{ fontSize: 18, fontWeight: 700, color: descColor }}>
                 {Number(descPct) > 0 ? '+' : ''}{descPct}%
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: 11, color: BRAND.gray600, fontWeight: 600, textTransform: 'uppercase' }}>Total</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: BRAND.red }}>Bs {(totalCarrito*tipoCambio).toFixed(2)}</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: BRAND.red }}>Bs {totalCarrito}</div>
             </div>
           </div>
+        </div>
+      )}
+
+      </fieldset>
+
+      {errorTc && (
+        <div style={{ padding: '10px 16px', borderRadius: 8, marginBottom: 16, background: '#ffeaea', color: BRAND.red, fontSize: 13, fontWeight: 600 }}>
+          {errorTc}
         </div>
       )}
 
@@ -528,15 +675,61 @@ export function NuevaVenta() {
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
-        <button className={UI_CLS.btnTouch} style={btnStyle()} onClick={cancelarVenta} disabled={loading}>
-          <i className="ti ti-x" /> Cancelar
-        </button>
-        <button className={UI_CLS.btnTouch} style={btnStyle('primary')} onClick={confirmarVenta} disabled={loading || !carrito.length || !clienteSel}>
-          <i className="ti ti-check" />
-          {loading ? 'Registrando…' : `Confirmar venta · Bs ${(totalCarrito* tipoCambio).toFixed(2)}`}
-        </button>
-      </div>
+      {!ventaHecha && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+          <button className={UI_CLS.btnTouch} style={btnStyle()} onClick={cancelarVenta} disabled={loading}>
+            <i className="ti ti-x" /> Cancelar
+          </button>
+          {bajoMinimo.length > 0 ? (
+            // Precio bajo el Mayor: se puede vender solo con la firma de un Administrador
+            <button
+              className={UI_CLS.btnTouch}
+              style={{ ...btnStyle('primary'), background: '#f5c518', color: '#3a2a00' }}
+              onClick={() => void confirmarVenta()}
+              disabled={loading || !carrito.length || !clienteSel || !tipoCambio}
+              title={`${bajoMinimo.length} producto(s) por debajo del precio Mayor`}
+            >
+              <i className="ti ti-shield-check" />
+              {loading ? 'Registrando…' : `Confirmar venta bajo autorización · Bs ${totalCarrito}`}
+            </button>
+          ) : (
+            <button className={UI_CLS.btnTouch} style={btnStyle('primary')} onClick={() => void confirmarVenta()} disabled={loading || !carrito.length || !clienteSel || !tipoCambio}>
+              <i className="ti ti-check" />
+              {loading ? 'Registrando…' : `Confirmar venta · Bs ${totalCarrito}`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {pidiendoPago && (
+        <FormaPagoModal
+          titulo="Forma de pago"
+          total={totalCarrito}
+          onConfirmar={registrarVenta}
+          onClose={cerrarPago}
+        />
+      )}
+
+      {pidiendoAutorizacion && (
+        <AutorizacionPrecioModal
+          productos={bajoMinimo.map((i) => ({
+            idFab: i.idFab, codFab: i.codFab, descPro: i.descPro, cantidad: i.cantidad,
+            precio: i.precioUnitario, precioMayor: i.precioBase,
+          }))}
+          onAutorizada={autorizada}
+          onClose={() => setPidiendoAutorizacion(false)}
+        />
+      )}
+
+      {revisando && ventaHecha && (
+        <RevisionModal
+          codVenta={ventaHecha.codVenta}
+          productos={carrito.length}
+          unidades={unidades}
+          onRevisada={(revisor) => ventaRevisada(ventaHecha.codVenta, revisor)}
+          onClose={() => setRevisando(false)}
+        />
+      )}
     </div>
   );
 }

@@ -1,10 +1,11 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { BRAND, S, badgeStyle, btnStyle } from '../components/ui/tokens';
 import { mensajeError } from '../utils/errores';
 import { fechaLegible } from '../utils/traspasoPdf';
 import { exportarAuditoria, MODULO_TEXTO, type RegistroAuditoria } from '../utils/auditoriaPdf';
+import { DetalleAuditoriaModal } from '../components/auditoria/DetalleAuditoriaModal';
 
 interface Respuesta {
   data: RegistroAuditoria[];
@@ -26,22 +27,6 @@ const COLOR_MODULO: Record<string, Parameters<typeof badgeStyle>[0]> = {
   ROL: 'red', ALMACEN: 'red', CLIENTE: 'gray', USUARIO: 'red',
 };
 
-/** Muestra un objeto JSON de la auditoría como lista legible. */
-function Detalle({ titulo, datos }: { titulo: string; datos: unknown }) {
-  if (datos === null || datos === undefined) return null;
-  return (
-    <div style={{ flex: 1, minWidth: 240 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: BRAND.gray600, textTransform: 'uppercase', marginBottom: 4 }}>{titulo}</div>
-      <pre style={{
-        margin: 0, padding: 10, background: BRAND.white, border: `1px solid ${BRAND.gray200}`, borderRadius: 6,
-        fontSize: 11, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 260, overflowY: 'auto',
-      }}>
-        {typeof datos === 'string' ? datos : JSON.stringify(datos, null, 2)}
-      </pre>
-    </div>
-  );
-}
-
 /**
  * Auditoría general (Administrador): quién hizo qué y cuándo en ventas,
  * créditos, pagos, devoluciones, tipo de cambio, roles, almacenes, clientes y
@@ -54,7 +39,8 @@ export function Auditoria() {
   const [res, setRes] = useState<Respuesta | null>(null);
   const [usuarios, setUsuarios] = useState<{ codUsu: string; alias: string; nombre: string }[]>([]);
   const [modulos, setModulos] = useState<string[]>([]);
-  const [abierto, setAbierto] = useState<number | null>(null);
+  // Registro abierto en la ventana de detalle (clic en la fila, como en el kardex)
+  const [abierto, setAbierto] = useState<RegistroAuditoria | null>(null);
   const [cargando, setCargando] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [error, setError] = useState('');
@@ -174,6 +160,8 @@ export function Auditoria() {
 
       {error && <div style={S.errorBanner} role="alert">{error}</div>}
 
+      {abierto && <DetalleAuditoriaModal registro={abierto} onClose={() => setAbierto(null)} />}
+
       <div style={S.card}>
         <div style={{ fontSize: 12, color: BRAND.gray600, marginBottom: 10 }}>
           {cargando ? 'Cargando…' : `${total} registro${total === 1 ? '' : 's'} · ${textoFiltros()}`}
@@ -189,37 +177,27 @@ export function Auditoria() {
             </thead>
             <tbody>
               {(res?.data ?? []).map((r) => (
-                <Fragment key={r.id}>
-                  <tr style={{ background: abierto === r.id ? '#f7f9ff' : undefined }}>
-                    <td style={{ ...S.td, whiteSpace: 'nowrap' }}>{fechaLegible(r.fecha)} {r.hora}</td>
-                    <td style={S.td}>
-                      <div style={{ fontWeight: 600 }}>{r.nombreUsuario || r.codUsu}</div>
-                      <div style={{ fontSize: 11, color: BRAND.gray600 }}>{r.alias}</div>
-                    </td>
-                    <td style={S.td}><span style={badgeStyle(COLOR_MODULO[r.modulo] ?? 'gray')}>{MODULO_TEXTO[r.modulo] ?? r.modulo}</span></td>
-                    <td style={{ ...S.td, fontSize: 12 }}>{r.accion}</td>
-                    <td style={{ ...S.td, fontFamily: 'monospace', fontSize: 12 }}>{r.documento ?? '—'}</td>
-                    <td style={{ ...S.td, fontSize: 13 }}>{r.descripcion}</td>
-                    <td style={S.td}>
-                      {(r.antes != null || r.despues != null) && (
-                        <button type="button" style={btnStyle('ghost')} onClick={() => setAbierto(abierto === r.id ? null : r.id)}
-                          aria-expanded={abierto === r.id} aria-label="Ver detalle">
-                          <i className={`ti ${abierto === r.id ? 'ti-chevron-up' : 'ti-chevron-down'}`} />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                  {abierto === r.id && (
-                    <tr>
-                      <td colSpan={7} style={{ ...S.td, background: BRAND.gray50 }}>
-                        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                          <Detalle titulo="Antes" datos={r.antes} />
-                          <Detalle titulo={r.antes != null ? 'Después' : 'Datos'} datos={r.despues} />
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
+                <tr
+                  key={r.id}
+                  onClick={() => setAbierto(r)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAbierto(r); } }}
+                  tabIndex={0}
+                  title="Ver detalle"
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = '#f7f9ff')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = '')}
+                >
+                  <td style={{ ...S.td, whiteSpace: 'nowrap' }}>{fechaLegible(r.fecha)} {r.hora}</td>
+                  <td style={S.td}>
+                    <div style={{ fontWeight: 600 }}>{r.nombreUsuario || r.codUsu}</div>
+                    <div style={{ fontSize: 11, color: BRAND.gray600 }}>{r.alias}</div>
+                  </td>
+                  <td style={S.td}><span style={badgeStyle(COLOR_MODULO[r.modulo] ?? 'gray')}>{MODULO_TEXTO[r.modulo] ?? r.modulo}</span></td>
+                  <td style={{ ...S.td, fontSize: 12 }}>{r.accion}</td>
+                  <td style={{ ...S.td, fontFamily: 'monospace', fontSize: 12 }}>{r.documento ?? '—'}</td>
+                  <td style={{ ...S.td, fontSize: 13 }}>{r.descripcion}</td>
+                  <td style={{ ...S.td, whiteSpace: 'nowrap', color: BRAND.red, fontSize: 12, fontWeight: 600 }}>Ver detalle ›</td>
+                </tr>
               ))}
               {!cargando && (res?.data.length ?? 0) === 0 && (
                 <tr><td colSpan={7} style={{ ...S.td, textAlign: 'center', color: BRAND.gray600, padding: 24 }}>No hay registros con estos filtros.</td></tr>

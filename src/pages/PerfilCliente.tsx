@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { NuevoClienteModal } from '../components/admin/NuevoClienteModal';
+import { textoCliente } from '../utils/clientes';
 import { ConsumoCliente } from '../components/clientes/ConsumoCliente';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import type {
@@ -100,12 +101,20 @@ function InfoRow({ label, value }: { label: string; value?: string | null }) {
   );
 }
 
+/** Nombre para mostrar: razón social o, si es el vacío legacy, nombre y apellido. */
+function nombrePerfil(p: ClientePerfil) {
+  return textoCliente(p.razonSocial)
+    || textoCliente(`${textoCliente(p.nomCli)} ${textoCliente(p.apeCli)}`)
+    || `Cliente ${p.codCli}`;
+}
+
 // ── Página ────────────────────────────────────────────────────────────────────
 export function PerfilCliente() {
   const navigate = useNavigate();
   // Solo el Administrador cambia la configuración del cliente (la API lo exige)
   const esAdmin = useAuth().usuario?.roles?.includes('Administrador') ?? false;
   const [mostrarNuevo, setMostrarNuevo] = useState(false);
+  const [editandoCliente, setEditandoCliente] = useState(false);
   const [avisoNuevo, setAvisoNuevo] = useState('');
 
   // ── Buscador por nombre/CI ──
@@ -125,6 +134,8 @@ export function PerfilCliente() {
 
   // ── Extensión ──
   const [limiteCredito, setLimiteCredito] = useState('');
+  // Compras a crédito: si está habilitado, se configura el tope (Bs)
+  const [creditoHabilitado, setCreditoHabilitado] = useState(false);
   const [aceptaDevoluciones, setAceptaDevoluciones] = useState(false);
   const [savingExt, setSavingExt] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
@@ -173,8 +184,10 @@ export function PerfilCliente() {
       const { data } = await api.get<ClientePerfil>(`/clientes/${c.codCli}/perfil`);
       setPerfil(data);
       setCodCli(String(c.codCli));
-      setAceptaDevoluciones(data.extension?.acepta_devoluciones ?? false);
-      setLimiteCredito(data.extension?.limite_credito != null ? String(data.extension.limite_credito) : '');
+      setAceptaDevoluciones(data.extension?.acepta_devoluciones ?? true);
+      // Tope vigente: el del perfil o, si no hay, el del sistema anterior
+      setCreditoHabilitado(!!data.credito?.habilitado);
+      setLimiteCredito(data.credito?.habilitado ? String(data.credito.limite) : '');
       cargarHistorial(String(c.codCli));
     } catch (e: any) {
       setErrorPerfil(e?.response?.data?.message ?? 'No se pudo cargar el perfil del cliente.');
@@ -196,23 +209,39 @@ export function PerfilCliente() {
     }
   };
 
+  // Vuelve a leer el perfil (después de editar datos o configuraciones)
+  const recargarPerfil = async () => {
+    if (!codCli) return;
+    try {
+      const { data } = await api.get<ClientePerfil>(`/clientes/${codCli}/perfil`);
+      setPerfil(data);
+    } catch {
+      /* se mantiene el perfil anterior */
+    }
+  };
+
   // ── Guardar extensión ──
   const guardarExtension = async () => {
     if (!codCli) return;
-    // Vacío = sin límite propio (se usa el CREDITO_MAXIMO del sistema anterior)
-    const limite = limiteCredito.trim() === '' ? 0 : Number(limiteCredito.replace(',', '.'));
-    if (!Number.isFinite(limite) || limite < 0) {
-      setSaveMsg('✗ El límite de crédito debe ser un número mayor o igual a 0.');
+    const limite = creditoHabilitado ? Number(limiteCredito.replace(',', '.')) : 0;
+    if (creditoHabilitado && !(Number.isFinite(limite) && limite > 0)) {
+      setSaveMsg('✗ Indica el tope de crédito (un monto mayor a 0).');
       return;
     }
     setSavingExt(true);
     setSaveMsg('');
     try {
-      await api.put(`/clientes/${codCli}/extension`, { acepta_devoluciones: aceptaDevoluciones, limite_credito: limite });
+      await api.put(`/clientes/${codCli}/extension`, {
+        acepta_devoluciones: aceptaDevoluciones,
+        credito_habilitado: creditoHabilitado,
+        limite_credito: limite,
+      });
       setSaveMsg('✓ Configuraciones guardadas correctamente.');
       // Recargar para ver el límite efectivo y el margen recalculados
       const { data } = await api.get<ClientePerfil>(`/clientes/${codCli}/perfil`);
       setPerfil(data);
+      setCreditoHabilitado(!!data.credito?.habilitado);
+      setLimiteCredito(data.credito?.habilitado ? String(data.credito.limite) : '');
     } catch (e: any) {
       const m = e?.response?.data?.message;
       setSaveMsg(`✗ ${(Array.isArray(m) ? m[0] : m) ?? 'No se pudo guardar. Intente nuevamente.'}`);
@@ -247,7 +276,10 @@ export function PerfilCliente() {
   );
 
   const estadoBadge = (estado: string) => {
-    const ok = estado === 'C' || estado === 'COMPLETADO';
+    // CD = crédito cancelado con descuento acordado
+    if (estado === 'CD') return <span style={badgeStyle('green')}>Completado con descuento</span>;
+    // 'D': venta terminada del sistema anterior
+    const ok = estado === 'C' || estado === 'D' || estado === 'COMPLETADO';
     return <span style={badgeStyle(ok ? 'green' : 'gray')}>{ok ? 'Completado' : estado}</span>;
   };
 
@@ -411,12 +443,12 @@ export function PerfilCliente() {
                 fontSize: 22, fontWeight: 800, flexShrink: 0,
               }}
             >
-              {perfil.razon_social?.charAt(0)?.toUpperCase() ?? '?'}
+              {nombrePerfil(perfil).charAt(0).toUpperCase() || '?'}
             </div>
 
             <div style={{ flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 18, fontWeight: 800, color: BRAND.black }}>{perfil.razon_social}</span>
+                <span style={{ fontSize: 18, fontWeight: 800, color: BRAND.black }}>{nombrePerfil(perfil)}</span>
                 <span style={badgeStyle(perfil.activo ? 'green' : 'red')}>
                   {perfil.activo ? 'Activo' : 'Inactivo'}
                 </span>
@@ -434,17 +466,47 @@ export function PerfilCliente() {
                 )}
               </div>
 
-              <table style={{ ...S.table, maxWidth: 600 }}>
+              <table style={{ ...S.table, maxWidth: 640 }}>
                 <tbody>
-                  <InfoRow label="Código" value={String(perfil.cod_cli)} />
-                  <InfoRow label="CI / NIT" value={perfil.num_ci_nit} />
-                  <InfoRow label="Teléfono" value={perfil.telefono} />
-                  <InfoRow label="Celular" value={perfil.celular} />
-                  <InfoRow label="Domicilio" value={perfil.domicilio} />
+                  <InfoRow label="Código" value={String(perfil.codCli)} />
+                  <InfoRow label="Nombre" value={textoCliente(`${textoCliente(perfil.nomCli)} ${textoCliente(perfil.apeCli)}`)} />
+                  <InfoRow label="Razón social" value={textoCliente(perfil.razonSocial)} />
+                  <InfoRow
+                    label={textoCliente(perfil.tipoDocumento) && perfil.tipoDocumento !== 'NIN' ? perfil.tipoDocumento! : 'CI / NIT'}
+                    value={textoCliente(perfil.numCiNit)}
+                  />
+                  <InfoRow label="Teléfono" value={textoCliente(perfil.telDom)} />
+                  <InfoRow label="Celular" value={textoCliente(perfil.celular2) || textoCliente(perfil.cel)} />
+                  <InfoRow label="Ubicación de la tienda" value={textoCliente(perfil.domicilio)} />
+                  <InfoRow label="Correo" value={textoCliente(perfil.email)} />
+                  <InfoRow label="Ciudad" value={textoCliente(perfil.ciudad)} />
+                  <InfoRow label="Calificación" value={textoCliente(perfil.calificacion)} />
+                  <InfoRow
+                    label="Cliente desde"
+                    value={perfil.fechaIngreso ? new Date(perfil.fechaIngreso).toLocaleDateString('es-BO') : ''}
+                  />
                 </tbody>
               </table>
             </div>
+
+            {esAdmin && (
+              <button style={btnStyle('secondary')} onClick={() => setEditandoCliente(true)}>
+                <i className="ti ti-user-edit" /> Editar información
+              </button>
+            )}
           </div>
+
+          {editandoCliente && (
+            <NuevoClienteModal
+              cliente={perfil}
+              onClose={() => setEditandoCliente(false)}
+              onCreado={() => {
+                setEditandoCliente(false);
+                setAvisoNuevo('✓ Datos del cliente actualizados.');
+                void recargarPerfil();
+              }}
+            />
+          )}
 
           {/* ── Configuraciones del cliente ── */}
           {esAdmin && (
@@ -456,17 +518,25 @@ export function PerfilCliente() {
 
             <Toggle value={aceptaDevoluciones} onChange={setAceptaDevoluciones} label="Acepta devoluciones" />
 
-            <div style={{ marginTop: 12, maxWidth: 280 }}>
-              <label htmlFor="pc-limite" style={S.label}>Límite de crédito (Bs)</label>
-              <input
-                id="pc-limite" style={S.input} inputMode="decimal" placeholder="Sin límite propio"
-                value={limiteCredito} onChange={(e) => setLimiteCredito(e.target.value)}
-              />
-              <div style={{ fontSize: 11, color: BRAND.gray600, marginTop: 4 }}>
-                Vacío o 0: se usa el crédito máximo del sistema anterior
-                {credito ? ` (límite vigente: ${fmtMoney(credito.limite)}${credito.fuente === 'LEGACY' ? ', del sistema anterior' : ''})` : ''}.
+            <Toggle value={creditoHabilitado} onChange={setCreditoHabilitado} label="Compras a crédito" />
+            {creditoHabilitado ? (
+              <div style={{ marginTop: 4, maxWidth: 280 }}>
+                <label htmlFor="pc-limite" style={S.label}>Tope de crédito (Bs)</label>
+                <input
+                  id="pc-limite" style={S.input} inputMode="decimal" placeholder="Ej.: 5000"
+                  value={limiteCredito} onChange={(e) => setLimiteCredito(e.target.value)}
+                />
+                <div style={{ fontSize: 11, color: BRAND.gray600, marginTop: 4 }}>
+                  Lo máximo que puede deber entre todos sus créditos activos
+                  {credito && credito.deuda > 0 ? ` (hoy debe ${fmtMoney(credito.deuda)})` : ''}.
+                </div>
               </div>
-            </div>
+            ) : (
+              <div style={{ fontSize: 12, color: BRAND.gray600, marginTop: -4 }}>
+                Sin crédito: solo puede comprar al contado.
+                {credito && credito.deuda > 0 ? ` Todavía debe ${fmtMoney(credito.deuda)}; sus pagos se pueden seguir registrando.` : ''}
+              </div>
+            )}
 
             <div style={{ height: 1, background: BRAND.gray200, margin: '12px 0' }} />
 
@@ -672,10 +742,12 @@ export function PerfilCliente() {
                             {detalleCompra.tipo === 'CREDITO'
                               ? (detalleCompra.estado === 'C'
                                   ? <span style={badgeStyle('green')}>Crédito pagado</span>
+                                  : detalleCompra.estado === 'CD'
+                                  ? <span style={badgeStyle('green')}>Crédito pagado con descuento</span>
                                   : detalleCompra.estado === 'A'
                                   ? <span style={badgeStyle('amber')}>Crédito abierto</span>
                                   : <span style={badgeStyle('gray')}>{detalleCompra.estado}</span>)
-                              : detalleCompra.estado === 'C'
+                              : detalleCompra.estado === 'C' || detalleCompra.estado === 'D'
                               ? <span style={badgeStyle('green')}>Completada</span>
                               : detalleCompra.estado === 'A'
                               ? <span style={badgeStyle('red')}>Anulada</span>

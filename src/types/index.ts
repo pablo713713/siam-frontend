@@ -21,6 +21,8 @@ export interface Rol {
   activo: boolean;
   createdAt: string;
   updatedAt: string;
+  /** El código depende de este rol: no se puede renombrar ni eliminar. */
+  sistema?: boolean;
 }
 
 export interface UsuarioRolResponse {
@@ -80,7 +82,12 @@ export interface AdvancedSearchParams {
   codigo?: string;
   page?: number;
   limit?: number;
+  /** Orden de los resultados (por defecto codFab ascendente). */
+  orden?: ColumnaOrdenBusqueda;
+  dir?: 'asc' | 'desc';
 }
+
+export type ColumnaOrdenBusqueda = 'codFab' | 'marca' | 'descPro';
 
 export interface StockSucursal {
   codSucursal: string;
@@ -120,13 +127,25 @@ export interface ClienteExtension {
   observaciones: string | null;
 }
 
+/** Respuesta de GET /clientes/:cod_cli/perfil (mismos nombres que la API). */
 export interface ClientePerfil {
-  cod_cli: number;
-  razon_social: string;
-  num_ci_nit: string;
-  telefono: string | null;
-  celular: string | null;
+  codCli: number;
+  nomCli: string | null;
+  apeCli: string | null;
+  razonSocial: string | null;
+  numCiNit: string | null;
+  tipoDocumento: string | null;
+  telDom: string | null;
+  cel: string | null;
+  celular2: string | null;
+  /** Ubicación de la tienda del cliente */
   domicilio: string | null;
+  email: string | null;
+  ciudad: string | null;
+  fechaIngreso: string | null;
+  codigoCalificacion: string | null;
+  calificacion: string | null;
+  tipoCliente: string | null;
   activo: boolean;
   extension: ClienteExtension;
   credito?: CupoCreditoCliente | null;
@@ -213,11 +232,15 @@ export interface IngresoMercaderiaRequest {
 }
 
 // Tipo de traspaso: lo calcula el backend según origen y destino
-export type TipoTraspaso = 'INGRESO_TIENDA' | 'SALIDA_VENTA' | 'ENTRE_ALMACENES' | 'DEVOLUCION';
+export type TipoTraspaso = 'INGRESO_TIENDA' | 'SALIDA_VENTA' | 'ENTRE_ALMACENES' | 'DEVOLUCION' | 'EXTERNO';
+
+/** INTERNO: mismo lugar (firmas de siempre). EXTERNO: viene de otra ubicación; firma solo el encargado de destino. */
+export type ModalidadTraspaso = 'INTERNO' | 'EXTERNO';
 // Tipos que se registran desde Movimientos (la devolución se registra desde el historial)
 export type TipoTraspasoRegistro = Exclude<TipoTraspaso, 'DEVOLUCION'>;
 
 export interface TraspasoAlmacenRequest {
+  modalidad?: ModalidadTraspaso;
   cod_suc_ori: string;
   cod_suc_des: string;
   // El encargado que registra se toma del token en el backend
@@ -231,8 +254,11 @@ export interface TraspasoAlmacenRequest {
 
 export interface ContextoTraspaso {
   puedeTraspasar: boolean;
-  origenes: Almacen[];      // almacenes asignados al usuario
+  origenes: Almacen[];      // almacenes asignados al usuario (traspaso interno)
   destinos: Almacen[];
+  // Solo almacenes con la modalidad marcada por el Administrador
+  interno?: { origenes: Almacen[]; destinos: Almacen[] };  // origen: los míos
+  externo?: { origenes: Almacen[]; destinos: Almacen[] };  // destino: los míos (recibo yo)
   almacenPrincipal: string; // 00011 MOTOR ZONE
   almacenesTienda: string[];
 }
@@ -401,6 +427,8 @@ export interface ClienteCredito {
   creditoMaximo: number;
   usado: number;
   disponible: number;
+  /** false: se le quitó el crédito, pero aún debe (solo se registran pagos). */
+  habilitado?: boolean;
   alerta: AlertaCredito | null;
 }
 

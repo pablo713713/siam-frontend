@@ -6,8 +6,8 @@ import { mensajeError } from '../../utils/errores';
 import type { CatalogosProducto, Producto } from '../../types';
 import { ProductoForm } from './ProductoForm';
 import {
-  CAMPOS_PRECIO,
   PRODUCTO_VACIO,
+  payloadNuevoProducto,
   validarProducto,
   type ProductoFormValues,
 } from './productoFormUtils';
@@ -52,22 +52,7 @@ export function NuevoProductoModal({ onClose, onCreado }: Props) {
     setError('');
     setGuardando(true);
     try {
-      const precios = Object.fromEntries(
-        CAMPOS_PRECIO.filter((c) => valores[c].trim() !== '').map((c) => [c, Number(valores[c])]),
-      );
-      const { data } = await api.post<{ producto: Producto }>('/productos', {
-        descPro: valores.descPro.trim(),
-        codPro: valores.codPro.trim(),
-        codFab: valores.codFab.trim(),
-        codProv: valores.codProv,
-        ...(valores.codMod ? { codMod: Number(valores.codMod) } : {}),
-        codigoTipo: valores.codigoTipo,
-        ...(valores.unidad.trim() ? { unidad: valores.unidad.trim() } : {}),
-        ...(valores.barra.trim() ? { barra: valores.barra.trim() } : {}),
-        ...(valores.codAnt.trim() ? { codAnt: valores.codAnt.trim() } : {}),
-        ...(valores.comentario.trim() ? { comentario: valores.comentario.trim() } : {}),
-        ...precios,
-      });
+      const { data } = await api.post<{ producto: Producto }>('/productos', payloadNuevoProducto(valores));
       onCreado(data.producto);
     } catch (e) {
       setError(mensajeError(e, 'No se pudo registrar el producto.'));

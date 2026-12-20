@@ -1,3 +1,4 @@
+import { avisarStockCambiado } from '../../utils/eventosStock';
 import { useState } from 'react';
 import api from '../../api/axios';
 import { Modal } from '../ui/Modal';
@@ -60,6 +61,7 @@ export function DevolucionTraspasoModal({ traspaso, nombreUsuario, onClose, onRe
           ...(obs.trim() ? { obs: obs.trim() } : {}),
         },
       );
+      avisarStockCambiado(items.map((x) => x.it.idFab));
       onRegistrada(
         `Devolución registrada: ${data.unidadesDevueltas} unidad${data.unidadesDevueltas === 1 ? '' : 'es'} ` +
         `de vuelta en ${traspaso.nomSucOri}` +

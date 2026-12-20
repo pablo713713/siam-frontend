@@ -1,3 +1,4 @@
+import { avisarPantallaActiva } from './utils/eventosStock';
 import { useEffect, useRef, type ReactNode } from 'react';
 import {
   BrowserRouter, Routes, Route, Navigate, matchPath, useLocation, useNavigate, type Location,
@@ -21,11 +22,15 @@ import { VentasRealizadas } from './pages/VentasRealizadas';
 import { ConfirmarVenta } from './pages/ConfirmarVentas';
 import { Devoluciones } from './pages/Devoluciones';
 import { Creditos } from './pages/Creditos';
-import { MovimientosAlmacen } from './pages/MovimientosAlmacen';
+import { MovimientosAlmacen, Importaciones } from './pages/MovimientosAlmacen';
+import { ConfigAlmacenes } from './pages/ConfigAlmacenes';
 import { HistorialTraspasos } from './pages/HistorialTraspasos';
 import { HistorialProductos } from './pages/HistorialProductos';
 import { CreditosAbiertos } from './pages/CreditosAbiertos';
+import { CreditosRealizados } from './pages/CreditosRealizados';
 import { Auditoria } from './pages/Auditoria';
+import { PagosQr } from './pages/PagosQr';
+import { RegistroProductos } from './pages/RegistroProductos';
 
 
 function RoleRoute({ role, children }: { role: string | string[]; children: React.ReactNode }) {
@@ -41,6 +46,10 @@ function RoleRoute({ role, children }: { role: string | string[]; children: Reac
 interface RutaApp { path: string; element: ReactNode; roles?: string[] }
 const ADMIN = ['Administrador'];
 const VENTAS = ['Vendedor', 'Administrador'];
+// Área de créditos y Devoluciones: rol Créditos (separado de Vendedor) y Administrador
+const CREDITOS = ['Créditos', 'Administrador'];
+// Kardex: Administrador (todos los almacenes) o rol Acceso al Kardex (sus almacenes)
+const KARDEX = ['Administrador', 'Acceso al Kardex'];
 const RUTAS: RutaApp[] = [
   // Administrador
   { path: '/dashboard', element: <Dashboard />, roles: ADMIN },
@@ -48,24 +57,31 @@ const RUTAS: RutaApp[] = [
   { path: '/asignar-rol', element: <AsignarRol />, roles: ADMIN },
   { path: '/tipo-cambio', element: <TipoCambio />, roles: ADMIN },
   { path: '/auditoria', element: <Auditoria />, roles: ADMIN },
+  { path: '/pagos-qr', element: <PagosQr />, roles: ADMIN },
   // Inventario
   { path: '/busqueda', element: <Busqueda /> },
-  { path: '/kardex', element: <Kardex /> },
+  { path: '/kardex', element: <Kardex />, roles: KARDEX },
   { path: '/productos/movimientos', element: <MovimientosAlmacen /> },
+  // Antes "Actualizar mercadería" dentro de Movimientos
+  { path: '/importaciones', element: <Importaciones />, roles: ['Administrador', 'Encargado de Almacen'] },
+  { path: '/admin/almacenes', element: <ConfigAlmacenes />, roles: ADMIN },
   { path: '/productos/historial', element: <HistorialProductos />, roles: ADMIN },
+  { path: '/productos/registro', element: <RegistroProductos />, roles: ['Administrador', 'Registro de Productos'] },
   { path: '/productos/traspasos', element: <HistorialTraspasos />, roles: ['Administrador', 'Encargado de Almacen'] },
-  { path: '/productos/:id', element: <DetalleProducto /> },
-  { path: '/productos/:id/kardex', element: <KardexProducto /> },
+  // Movimientos de todos los almacenes juntos: solo Administrador
+  { path: '/productos/:id', element: <DetalleProducto />, roles: ADMIN },
+  { path: '/productos/:id/kardex', element: <KardexProducto />, roles: KARDEX },
   // Clientes
   { path: '/clientes', element: <PerfilCliente /> },
   // Ventas
   { path: '/ventas/nueva', element: <NuevaVenta />, roles: VENTAS },
   { path: '/ventas/confirmar', element: <ConfirmarVenta />, roles: VENTAS },
   { path: '/ventas', element: <VentasRealizadas />, roles: ADMIN },
-  { path: '/creditos', element: <Creditos />, roles: VENTAS },
-  { path: '/creditos/abiertos', element: <CreditosAbiertos />, roles: VENTAS },
+  { path: '/creditos', element: <Creditos />, roles: CREDITOS },
+  { path: '/creditos/abiertos', element: <CreditosAbiertos />, roles: CREDITOS },
+  { path: '/creditos/realizados', element: <CreditosRealizados />, roles: CREDITOS },
   // Devoluciones
-  { path: '/devoluciones', element: <Devoluciones />, roles: ADMIN },
+  { path: '/devoluciones', element: <Devoluciones />, roles: CREDITOS },
 ];
 
 const rutasRouter = RUTAS.map((r) => (
@@ -123,6 +139,8 @@ function PantallasVivas() {
       main.scrollTop = scrolls.current.get(clave) ?? 0;
     }
     anterior.current = clave;
+    // Las pantallas que muestran datos vivos (p. ej. stock en Nueva venta) se refrescan al volver
+    avisarPantallaActiva(clave);
     const guardar = () => scrolls.current.set(clave, main.scrollTop);
     main.addEventListener('scroll', guardar, { passive: true });
     return () => main.removeEventListener('scroll', guardar);

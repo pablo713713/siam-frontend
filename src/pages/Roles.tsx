@@ -36,12 +36,13 @@ export function Roles() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const dto: CreateRolDto = { nombre, ...(descripcion ? { descripcion } : {}) };
     try {
       if (editId !== null) {
-        await api.put(`/roles/${editId}`, dto);
+        // Al editar solo se envía la descripción: el nombre no se puede cambiar
+        await api.put(`/roles/${editId}`, { descripcion });
         flash('Rol actualizado correctamente.');
       } else {
+        const dto: CreateRolDto = { nombre, ...(descripcion ? { descripcion } : {}) };
         await api.post('/roles', dto);
         flash('Rol creado correctamente.');
       }
@@ -62,8 +63,9 @@ export function Roles() {
       await api.delete(`/roles/${id}`);
       flash('Rol eliminado.');
       load();
-    } catch {
-      flash('No se pudo eliminar el rol.', 'err');
+    } catch (err: unknown) {
+      const m = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      flash(m ?? 'No se pudo eliminar el rol.', 'err');
     } finally {
       setDeleting(null);
     }
@@ -97,10 +99,18 @@ export function Roles() {
           <div className={css.formGrid}>
             <div style={S.formGroup}>
               <label style={S.label} htmlFor="rol-nombre">Nombre del rol *</label>
-              <input id="rol-nombre" style={S.input}
+              <input id="rol-nombre"
+                style={editId !== null ? { ...S.input, background: '#F3F4F6', color: '#6B7280', cursor: 'not-allowed' } : S.input}
                 value={nombre} onChange={(e) => setNombre(e.target.value)}
                 placeholder="Ej. Supervisor" required maxLength={50}
+                readOnly={editId !== null}
+                aria-describedby={editId !== null ? 'rol-nombre-ayuda' : undefined}
               />
+              {editId !== null && (
+                <span id="rol-nombre-ayuda" style={{ fontSize: 12, color: '#6B7280', marginTop: 4 }}>
+                  El nombre no se puede cambiar: el sistema lo usa para dar los permisos.
+                </span>
+              )}
             </div>
             <div style={S.formGroup}>
               <label style={S.label} htmlFor="rol-desc">Descripcion</label>
@@ -150,7 +160,17 @@ export function Roles() {
                 ) : roles.map((r) => (
                   <tr key={r.id} className={css.tableRow}>
                     <td style={{ ...S.td, color: '#666', fontSize: 12 }}>{r.id}</td>
-                    <td style={{ ...S.td, fontWeight: 700 }}>{r.nombre}</td>
+                    <td style={{ ...S.td, fontWeight: 700 }}>
+                      {r.nombre}
+                      {r.sistema && (
+                        <span
+                          style={{ ...badgeStyle('gray'), marginLeft: 8, fontWeight: 600 }}
+                          title="El sistema usa este rol para dar los permisos: no se puede eliminar."
+                        >
+                          Del sistema
+                        </span>
+                      )}
+                    </td>
                     <td style={{ ...S.td, color: '#666' }}>{r.descripcion ?? '—'}</td>
                     <td style={S.td}>
                       <span style={badgeStyle(r.activo ? 'green' : 'red')}>
@@ -162,11 +182,13 @@ export function Roles() {
                         <button style={btnStyle('secondary', 'sm')} onClick={() => startEdit(r)}>
                           <i className="ti ti-edit" aria-hidden="true" /> Editar
                         </button>
-                        <button style={btnStyle('danger', 'sm')} onClick={() => handleDelete(r.id)}
-                          disabled={deleting === r.id}>
-                          <i className="ti ti-trash" aria-hidden="true" />
-                          {deleting === r.id ? '...' : 'Eliminar'}
-                        </button>
+                        {!r.sistema && (
+                          <button style={btnStyle('danger', 'sm')} onClick={() => handleDelete(r.id)}
+                            disabled={deleting === r.id}>
+                            <i className="ti ti-trash" aria-hidden="true" />
+                            {deleting === r.id ? '...' : 'Eliminar'}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
