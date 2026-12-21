@@ -4,6 +4,7 @@ import api from '../api/axios';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import { TableWrap } from '../components/ui/TableWrap';
 import { Pagination } from '../components/ui/Pagination';
+import { FlujoVentaTracker } from '../components/ventas/FlujoVentaTracker';
 import { fechaLocalISO } from '../utils/fechas';
 
 export interface VentaResumen {
@@ -366,6 +367,20 @@ function DetalleDrawer({ codVenta, onClose }: { codVenta: string; onClose: () =>
           {error && <div style={{ color: BRAND.red, padding: 16, borderRadius: 8, background: '#ffeaea', fontSize: 13 }}>{error}</div>}
           {detalle && (
             <>
+              <FlujoVentaTracker
+                compacto
+                paso={detalle.estado === 'A' ? 0 : detalle.estado === 'P' ? 3 : 4}
+                anulada={detalle.estado === 'A'}
+                codVenta={detalle.codVenta}
+                mensaje={
+                  detalle.estado === 'A'
+                    ? 'Venta anulada: los productos regresaron a MOTOR ZONE.'
+                    : detalle.estado === 'P'
+                    ? 'Venta todavía pendiente de confirmación en caja.'
+                    : '¡Venta completada y cerrada correctamente!'
+                }
+              />
+
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
                 {estadoBadge(detalle.estado)}
                 <span style={badgeStyle('gray')}>{detalle.tipoVenta === 'CO' ? 'Contado' : detalle.tipoVenta}</span>
@@ -568,12 +583,22 @@ export function VentasRealizadas() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
+      <div style={{ marginBottom: 20 }}>
         <div style={{ fontSize: 22, fontWeight: 800, color: BRAND.black }}>Ventas</div>
         <div style={{ color: BRAND.gray600, fontSize: 14, marginTop: 4 }}>
           Consulta, filtra y revisa el detalle de las ventas ya realizadas.
         </div>
       </div>
+
+      <FlujoVentaTracker
+        paso={4}
+        rutaPropia="/ventas"
+        mensaje={
+          ventasActivas > 0
+            ? `${ventasActivas} venta${ventasActivas === 1 ? '' : 's'} completada${ventasActivas === 1 ? '' : 's'} en el período consultado.`
+            : 'Historial de ventas completadas y anuladas.'
+        }
+      />
 
       {/* Barra de Filtros */}
       <div style={{ ...S.card, display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
