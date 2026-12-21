@@ -1,11 +1,65 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="SIAM Maximport">
-  <!-- Fondo: el negro del sidebar -->
+  <defs>
+    <linearGradient id="cab" x1="32" y1="14" x2="56" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#EEF2F6"/>
+      <stop offset="100%" stop-color="#B8C1CB"/>
+    </linearGradient>
+    <linearGradient id="bed" x1="12" y1="25" x2="36" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#BCC5CE"/>
+    </linearGradient>
+    <radialGradient id="rim" cx="38%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#8A939E"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Fondo: negro del sidebar -->
   <rect width="64" height="64" rx="14" fill="#141414"/>
-  <!-- Ícono de la empresa: cuatro barras (mismas alturas relativas que en el sidebar: 28/22/16/10) -->
-  <g fill="#D72626">
-    <rect x="14" y="15" width="6" height="34" rx="1.5"/>
-    <rect x="24" y="22" width="6" height="27" rx="1.5"/>
-    <rect x="34" y="30" width="6" height="19" rx="1.5"/>
-    <rect x="44" y="37" width="6" height="12" rx="1.5"/>
+
+  <!-- Sombra -->
+  <ellipse cx="35" cy="51" rx="17.5" ry="2.4" fill="#000000" opacity="0.62"/>
+
+  <!-- Estelas rojas SIAM -->
+  <g stroke="#D72626" stroke-linecap="round">
+    <line x1="5" y1="25" x2="14" y2="25" stroke-width="2.4"/>
+    <line x1="3" y1="31" x2="13.5" y2="31" stroke-width="2.8"/>
+    <line x1="6" y1="37" x2="14" y2="37" stroke-width="2.2"/>
+  </g>
+
+  <!-- Camioncito kei realista en pose de galope/caballito -->
+  <g transform="translate(-4, 7) scale(0.92)">
+    <!-- Chasis -->
+    <path d="M25 36Q39 31.5 53 36L52 38.8Q39 34.5 26 38.8Z" fill="#1D2126"/>
+
+    <!-- Ruedas 3/4 traseras -->
+    <circle cx="23.5" cy="40.5" r="4.4" fill="#131619"/>
+    <circle cx="28.5" cy="41.5" r="5.4" fill="#23262A" stroke="#0A0C0E" stroke-width="0.9"/>
+    <circle cx="28.5" cy="41.5" r="3.1" fill="url(#rim)"/>
+    <circle cx="28.5" cy="41.5" r="1.1" fill="#5B646F"/>
+
+    <!-- Ruedas 3/4 delanteras elevadas -->
+    <circle cx="57.5" cy="33.5" r="4.2" fill="#131619"/>
+    <circle cx="52.5" cy="34.5" r="5.4" fill="#23262A" stroke="#0A0C0E" stroke-width="0.9"/>
+    <circle cx="52.5" cy="34.5" r="3.1" fill="url(#rim)"/>
+    <circle cx="52.5" cy="34.5" r="1.1" fill="#5B646F"/>
+
+    <!-- Tolva arqueada -->
+    <g transform="translate(-0.5, 1) rotate(8 40 32)">
+      <path d="M16 28.4Q28.5 24.4 40.8 27.4L40.8 34.4Q28.5 31.6 16.5 35.2Z" fill="url(#bed)" stroke="#AAB4BF" stroke-width="0.6"/>
+      <path d="M16.8 32.8Q28.5 29.8 40.4 32.6" stroke="#D72626" stroke-width="1.6" stroke-linecap="round"/>
+      <rect x="39.2" y="16.2" width="1.7" height="11.2" rx="0.8" fill="#DCE3EA"/>
+    </g>
+
+    <!-- Cabina elevada -->
+    <g transform="translate(1, -3.6) rotate(-15 41 32)">
+      <path d="M40.5 36V16.8C40.5 15.1 41.8 14 43.6 14H53.5C55.2 14 56.6 14.9 57.5 16.4L62.2 24.3C63.3 26.1 63.8 28.1 63.8 30.1V34.1C63.8 35.4 62.7 36.4 61.3 36.4L40.5 36Z" fill="url(#cab)" stroke="#9BA5B0" stroke-width="0.6"/>
+      <path d="M43 17H51.6L54.4 24.5H43V17Z" fill="#1D2731"/>
+      <path d="M53.5 16.6H55.9L60.4 24.4H56.6L53.5 16.6Z" fill="#2E4152"/>
+      <line x1="41" y1="32.6" x2="57.2" y2="32.6" stroke="#D72626" stroke-width="1.6" stroke-linecap="round"/>
+      <rect x="59.4" y="27.2" width="4.2" height="3.2" rx="0.8" fill="#FFF3B0" stroke="#7E8894" stroke-width="0.6"/>
+      <rect x="61.5" y="31" width="2.5" height="3.2" rx="0.4" fill="#F5C400"/>
+    </g>
   </g>
 </svg>

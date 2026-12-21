@@ -3,6 +3,7 @@ import api from '../api/axios';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import { TableWrap } from '../components/ui/TableWrap';
 import { Pagination } from '../components/ui/Pagination';
+import { FlujoVentaTracker } from '../components/ventas/FlujoVentaTracker';
 import {
   Calendario,
   fmtDate,
@@ -73,12 +74,13 @@ function PendienteBadge() {
 function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
   codVenta: string;
   onClose: () => void;
-  onConfirmed: () => void;
+  onConfirmed: (codConfirmada: string) => void;
 }) {
   const [detalle, setDetalle] = useState<VentaDetalle | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [confirmando, setConfirmando] = useState(false);
+  const [confirmadaLocal, setConfirmadaLocal] = useState(false);
   const [msg, setMsg] = useState('');
   const [precios, setPrecios] = useState<Record<number, string>>({});
 
@@ -150,9 +152,10 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
           precio_venta: it.precio_venta,
         })),
       });
+      setConfirmadaLocal(true);
       setMsg('Venta confirmada correctamente.');
-      onConfirmed();
-      setTimeout(onClose, 500);
+      onConfirmed(detalle.codVenta);
+      setTimeout(onClose, 900);
     } catch (e) {
       setMsg(getMessage(e, 'No se pudo confirmar la venta.'));
     } finally {
@@ -192,6 +195,19 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
 
           {detalle && !loading && (
             <>
+              <FlujoVentaTracker
+                compacto
+                paso={confirmadaLocal ? 4 : detalle.revisadoPor ? 3 : 2}
+                codVenta={detalle.codVenta}
+                mensaje={
+                  confirmadaLocal
+                    ? '¡Venta confirmada! Ya pasó a Ventas realizadas.'
+                    : detalle.revisadoPor
+                    ? `Revisada por ${detalle.revisadoPor}. Lista para confirmar en caja.`
+                    : 'Preventa registrada. Puedes ajustar precios y confirmarla en caja.'
+                }
+              />
+
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
                 <PendienteBadge />
                 <span style={badgeStyle('gray')}>{detalle.tipoVenta === 'CO' ? 'Contado' : detalle.tipoVenta}</span>
@@ -330,6 +346,7 @@ export function ConfirmarVenta() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [selVenta, setSelVenta] = useState<string | null>(null);
+  const [ultimaConfirmada, setUltimaConfirmada] = useState<string | null>(null);
 
   const cargar = useCallback(async (p = 1, d = desde, h = hasta) => {
     setLoading(true);
@@ -373,12 +390,25 @@ export function ConfirmarVenta() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
+      <div style={{ marginBottom: 20 }}>
         <div style={{ fontSize: 22, fontWeight: 800, color: BRAND.black }}>Confirmar Venta</div>
         <div style={{ color: BRAND.gray600, fontSize: 14, marginTop: 4 }}>
           Revisa las ventas pendientes, ajusta los precios si es necesario y confírmalas para registrarlas como realizadas.
         </div>
       </div>
+
+      <FlujoVentaTracker
+        paso={ultimaConfirmada ? 4 : 3}
+        rutaPropia="/ventas/confirmar"
+        codVenta={ultimaConfirmada ?? undefined}
+        mensaje={
+          ultimaConfirmada
+            ? `¡Venta ${ultimaConfirmada} confirmada! Ya pasó a Ventas realizadas.`
+            : ventas.length > 0
+            ? `${ventas.length} venta${ventas.length === 1 ? '' : 's'} pendiente${ventas.length === 1 ? '' : 's'} esperando confirmación en caja.`
+            : 'No hay ventas pendientes por confirmar en este momento.'
+        }
+      />
 
       <div style={{ ...S.card, display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div style={{ position: 'relative' }}>
@@ -499,7 +529,13 @@ export function ConfirmarVenta() {
         )}
       </div>
 
-      {selVenta && <DetalleDrawer codVenta={selVenta} onClose={() => setSelVenta(null)} onConfirmed={() => cargar(page)} />}
+      {selVenta && (
+        <DetalleDrawer
+          codVenta={selVenta}
+          onClose={() => setSelVenta(null)}
+          onConfirmed={(cod) => { setUltimaConfirmada(cod); void cargar(page); }}
+        />
+      )}
     </div>
   );
 }

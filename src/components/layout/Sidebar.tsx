@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { LogoCarro } from './LogoCarro';
 import css from './Sidebar.module.css';
 
 /** id compartido con el botón del menú del Topbar (aria-controls) */
@@ -132,14 +133,10 @@ export function Sidebar({ abierto = false, onCerrar, onAlternar, logoRef }: Side
     }
   };
 
-  // Ícono de la empresa: siempre de CUATRO barras (en todos los rangos)
+  // Ícono de la empresa: carro en movimiento (presente en todos los rangos)
   const marca = (
     <div className={css.logoInner}>
-      <div className={css.logoBars}>
-        {[28, 22, 16, 10].map((h, i) => (
-          <div key={i} className={css.logoBar} style={{ height: h }} />
-        ))}
-      </div>
+      <LogoCarro size="sm" />
       <div className={css.logoTextWrap}>
         <div className={css.logoText}>SIAM</div>
         <div className={css.logoSub}>Maximport</div>

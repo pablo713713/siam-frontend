@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import { LogoCarro } from '../components/layout/LogoCarro';
 import type { AuthResponse } from '../types';
 import css from './Login.module.css';
 
@@ -55,11 +56,7 @@ export function Login() {
       <div className={css.card}>
         {}
         <div className={css.logoArea}>
-          <div className={css.logoBars}>
-            {[32, 26, 20].map((h, i) => (
-              <div key={i} className={css.logoBar} style={{ height: h }} />
-            ))}
-          </div>
+          <LogoCarro size="lg" />
           <div>
             <div className={css.logoText}>SIAM</div>
             <div className={css.logoFull}>Sistema Integral de Administracion y Mercaderia</div>

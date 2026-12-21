@@ -1,0 +1,250 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.sm {
+  width: 48px;
+  height: 33px;
+}
+
+.lg {
+  width: 66px;
+  height: 45px;
+}
+
+.svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Cabina: en "6" baja/agacha el frente, en "7" salta arriba en caballito */
+.cabina {
+  transform-box: view-box;
+  transform-origin: 41px 32px;
+  animation: cabinaSixSeven 0.68s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* Tolva: se arquea y sube en "6" (como en el video), baja al impulsar en "7" */
+.tolva {
+  transform-box: view-box;
+  transform-origin: 40px 32px;
+  animation: tolvaSixSeven 0.68s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* Puente de chasis acompañando el arqueo */
+.puente {
+  transform-box: view-box;
+  transform-origin: 39px 35px;
+  animation: puenteArqueo 0.68s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* Suspensión trasera: sube en "6", pisa fuerte en "7" */
+.ejeTrasero {
+  transform-box: view-box;
+  transform-origin: 28.5px 39.5px;
+  animation: ejeTraseroSixSeven 0.68s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* Suspensión delantera: pisa en "6", despega al aire en "7" */
+.ejeDelantero {
+  transform-box: view-box;
+  transform-origin: 52.5px 39.5px;
+  animation: ejeDelanteroSixSeven 0.68s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* Ruedas girando rápido sobre su propio eje */
+.ruedaTrasera {
+  transform-box: view-box;
+  transform-origin: 28.5px 39.5px;
+  animation: girar 0.3s linear infinite;
+}
+
+.ruedaDelantera {
+  transform-box: view-box;
+  transform-origin: 52.5px 39.5px;
+  animation: girar 0.25s linear infinite;
+}
+
+/* Indicadores sutiles "6" y "7" alternando con el balanceo */
+.seis {
+  transform-box: view-box;
+  transform-origin: 18.5px 11px;
+  animation: pulsoSeis 0.68s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.siete {
+  transform-box: view-box;
+  transform-origin: 65.5px 11px;
+  animation: pulsoSiete 0.68s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* Estelas rojas de velocidad */
+.estela {
+  animation: estelaMover 0.42s ease-out infinite;
+}
+
+.estela1 {
+  animation-delay: 0s;
+}
+
+.estela2 {
+  animation-delay: 0.14s;
+}
+
+.estela3 {
+  animation-delay: 0.28s;
+}
+
+/* Sombra bajo el carro acompañando el peso adelante/atrás */
+.sombra {
+  transform-box: view-box;
+  transform-origin: 42px 46.2px;
+  animation: sombraSixSeven 0.68s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* Asfalto desplazándose hacia atrás */
+.pista {
+  animation: pistaCorrer 0.32s linear infinite;
+}
+
+@keyframes cabinaSixSeven {
+  0%, 100% {
+    transform: translate(0px, 2.2px) rotate(7deg);
+  }
+  50% {
+    transform: translate(1.4px, -4.4px) rotate(-16deg);
+  }
+}
+
+@keyframes tolvaSixSeven {
+  0%, 100% {
+    transform: translate(1.4px, -2.6px) rotate(-13deg);
+  }
+  50% {
+    transform: translate(-0.8px, 1.6px) rotate(10deg);
+  }
+}
+
+@keyframes puenteArqueo {
+  0%, 100% {
+    transform: translateY(-1.8px) scaleY(1.12);
+  }
+  50% {
+    transform: translateY(0.8px) scaleY(0.92);
+  }
+}
+
+@keyframes ejeTraseroSixSeven {
+  0%, 100% {
+    transform: translate(2.2px, -4.2px);
+  }
+  50% {
+    transform: translate(-1px, 2.1px);
+  }
+}
+
+@keyframes ejeDelanteroSixSeven {
+  0%, 100% {
+    transform: translate(0.4px, 2.2px);
+  }
+  50% {
+    transform: translate(1.4px, -6px);
+  }
+}
+
+@keyframes pulsoSeis {
+  0%, 100% {
+    transform: translateY(-3px) scale(1.1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: translateY(2.2px) scale(0.84);
+    opacity: 0.3;
+  }
+}
+
+@keyframes pulsoSiete {
+  0%, 100% {
+    transform: translateY(2.2px) scale(0.84);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translateY(-3px) scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes girar {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes estelaMover {
+  0% {
+    opacity: 0.95;
+    transform: translateX(2.5px);
+  }
+  100% {
+    opacity: 0.15;
+    transform: translateX(-4.5px);
+  }
+}
+
+@keyframes sombraSixSeven {
+  0%, 100% {
+    transform: translateX(2px) scaleX(0.94);
+    opacity: 0.62;
+  }
+  50% {
+    transform: translateX(-2.2px) scaleX(0.86);
+    opacity: 0.46;
+  }
+}
+
+@keyframes pistaCorrer {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 13;
+  }
+}
+
+/* Respeta prefers-reduced-motion dejando el carro en su pose icónica */
+@media (prefers-reduced-motion: reduce) {
+  .cabina {
+    animation: none;
+    transform: translate(1px, -3px) rotate(-13deg);
+  }
+
+  .tolva {
+    animation: none;
+    transform: rotate(6deg);
+  }
+
+  .ejeDelantero {
+    animation: none;
+    transform: translate(1px, -4px);
+  }
+
+  .puente,
+  .ejeTrasero,
+  .ruedaTrasera,
+  .ruedaDelantera,
+  .seis,
+  .siete,
+  .estela,
+  .sombra,
+  .pista {
+    animation: none;
+  }
+}

@@ -9,6 +9,8 @@ import { EVENTO_PARA_VENTA, VENTA_EN_REVISION, tomarProductosParaVenta, type Pro
 import { FormaPagoModal, type Pago } from '../components/ventas/FormaPagoModal';
 import { RevisionModal } from '../components/ventas/RevisionModal';
 import { AutorizacionPrecioModal, type AutorizacionPrecio } from '../components/ventas/AutorizacionPrecioModal';
+import { FlujoVentaTracker } from '../components/ventas/FlujoVentaTracker';
+import type { PasoFlujoVenta } from '../components/ventas/flujoVentaEstado';
 import { imprimirBoletaVenta } from '../utils/boletaVenta';
 import { mensajeError } from '../utils/errores';
 import { IconoCarritoMas } from '../components/ui/Iconos';
@@ -136,6 +138,8 @@ export function NuevaVenta() {
   const [revisando, setRevisando]             = useState(false);
   const [imprimiendo, setImprimiendo]         = useState(false);
   const [expandedStock, setExpandedStock]     = useState<number | null>(null);
+  const [pulsoRetroceso, setPulsoRetroceso]   = useState(0);
+  const [recienRevisada, setRecienRevisada]   = useState<string | null>(null);
   const navigate = useNavigate();
   const debounceCliente = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -157,6 +161,7 @@ export function NuevaVenta() {
           .catch(() => null),
       )).then((nuevos) => {
         const ok = nuevos.filter((n): n is ItemCarrito => n !== null);
+        if (ok.length > 0) setRecienRevisada(null);
         setCarrito((prev) => [...prev, ...ok.filter((n) => !prev.some((i) => i.idFab === n.idFab))]);
         if (ok.length < nuevos.length) flash('No se pudo obtener el stock de algunos productos; vuelve a agregarlos.', 'err');
       });
@@ -180,6 +185,7 @@ export function NuevaVenta() {
   };
 
   const seleccionarCliente = (c: ClienteVenta) => {
+    setRecienRevisada(null);
     setClienteSel(c);
     setClienteResults([]);
     setQueryCliente('');
@@ -299,6 +305,7 @@ export function NuevaVenta() {
   const cerrarPago = () => {
     setPidiendoPago(false);
     setAutorizacion(null);
+    setPulsoRetroceso((n) => n + 1);
   };
 
   // Registra la preventa con la forma de pago. Si falla, el modal muestra el error
@@ -350,6 +357,7 @@ export function NuevaVenta() {
   const ventaRevisada = (codVenta: string, revisor: string) => {
     setRevisando(false);
     limpiarPantalla();
+    setRecienRevisada(codVenta);
     flash(revisor ? `Venta ${codVenta} revisada por ${revisor}. Lista para una nueva venta.` : `La venta ${codVenta} ya estaba revisada. Lista para una nueva venta.`);
   };
 
@@ -381,6 +389,10 @@ export function NuevaVenta() {
 
   const cancelarVenta = () => {
     if (ventaHecha) return;
+    if (carrito.length > 0 || clienteSel || recienRevisada) {
+      setPulsoRetroceso((n) => n + 1);
+    }
+    setRecienRevisada(null);
     setCarrito([]);
     setClienteSel(null);
     localStorage.removeItem(STORAGE_KEY);
@@ -389,8 +401,40 @@ export function NuevaVenta() {
 
   const unidades = carrito.reduce((s, i) => s + i.cantidad, 0);
 
+  const pasoFlujo: PasoFlujoVenta = recienRevisada
+    ? 3
+    : ventaHecha
+    ? 2
+    : (pidiendoAutorizacion || pidiendoPago || (clienteSel !== null && carrito.length > 0))
+    ? 1
+    : 0;
+
+  const mensajeFlujo = recienRevisada
+    ? `Venta ${recienRevisada} revisada. Continúa en Confirmar Venta para cerrarla en caja.`
+    : ventaHecha
+    ? `Venta ${ventaHecha.codVenta} registrada. Imprime la boleta y realiza la revisión física.`
+    : pidiendoAutorizacion
+    ? 'Esperando firma del administrador para autorizar precio bajo el Mayor.'
+    : pidiendoPago
+    ? 'Elige efectivo o QR para registrar la preventa.'
+    : clienteSel && carrito.length > 0
+    ? `Cliente y ${carrito.length} producto${carrito.length === 1 ? '' : 's'} listos. Presiona "Confirmar venta" para pasar al pago.`
+    : clienteSel
+    ? 'Cliente seleccionado. Agrega productos desde Búsqueda avanzada para avanzar.'
+    : carrito.length > 0
+    ? `${carrito.length} producto${carrito.length === 1 ? '' : 's'} en el carrito. Selecciona un cliente para pasar al pago.`
+    : undefined;
+
   return (
     <div>
+      <FlujoVentaTracker
+        paso={pasoFlujo}
+        rutaPropia="/ventas/nueva"
+        codVenta={ventaHecha?.codVenta ?? recienRevisada ?? undefined}
+        mensaje={mensajeFlujo}
+        pulsoRetroceso={pulsoRetroceso}
+      />
+
       {/* Venta registrada: boleta y revisión. La pantalla se libera al revisar. */}
       {ventaHecha && (
         <div style={{
@@ -717,7 +761,7 @@ export function NuevaVenta() {
             precio: i.precioUnitario, precioMayor: i.precioBase,
           }))}
           onAutorizada={autorizada}
-          onClose={() => setPidiendoAutorizacion(false)}
+          onClose={() => { setPidiendoAutorizacion(false); setPulsoRetroceso((n) => n + 1); }}
         />
       )}
 
@@ -727,7 +771,7 @@ export function NuevaVenta() {
           productos={carrito.length}
           unidades={unidades}
           onRevisada={(revisor) => ventaRevisada(ventaHecha.codVenta, revisor)}
-          onClose={() => setRevisando(false)}
+          onClose={() => { setRevisando(false); setPulsoRetroceso((n) => n + 1); }}
         />
       )}
     </div>
