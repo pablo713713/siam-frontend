@@ -28,6 +28,7 @@ import { HistorialTraspasos } from './pages/HistorialTraspasos';
 import { HistorialProductos } from './pages/HistorialProductos';
 import { CreditosAbiertos } from './pages/CreditosAbiertos';
 import { CreditosRealizados } from './pages/CreditosRealizados';
+import { ReporteExistencias } from './pages/ReporteExistencias';
 import { Auditoria } from './pages/Auditoria';
 import { PagosQr } from './pages/PagosQr';
 import { RegistroProductos } from './pages/RegistroProductos';
@@ -82,6 +83,7 @@ const RUTAS: RutaApp[] = [
   { path: '/creditos/realizados', element: <CreditosRealizados />, roles: CREDITOS },
   // Devoluciones
   { path: '/devoluciones', element: <Devoluciones />, roles: CREDITOS },
+  { path: '/reportes/existencias', element: <ReporteExistencias />, roles: ['Reportes', 'Administrador'] },
 ];
 
 const rutasRouter = RUTAS.map((r) => (
