@@ -340,6 +340,16 @@ export function NuevaVenta() {
       const aut = autorizacion ? ` Precio bajo el Mayor autorizado por ${autorizacion.admin}.` : '';
       setAutorizacion(null);
       flash(`Venta ${data.cod_venta} registrada y enviada a Confirmar venta.${aut} Falta la revisión.`);
+    } catch (err) {
+      // 409: el vendedor tiene una preventa sin revisar (quizá hecha en otra PC)
+      if ((err as { response?: { status?: number } })?.response?.status === 409) {
+        setPidiendoPago(false);
+        setAutorizacion(null);
+        flash(mensajeError(err, 'Tienes una preventa pendiente de revisión.'), 'err');
+        void sincronizarRevision();
+        return;
+      }
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -373,19 +383,42 @@ export function NuevaVenta() {
     }
   };
 
-  // Al abrir la pantalla con una venta pendiente de revisión (p. ej. tras recargar),
-  // si ya se revisó o se anuló, se libera la pantalla.
+  // La revisión puede firmarse en otra PC o tablet (Revisiones pendientes), así
+  // que el servidor manda: si la venta en espera ya se revisó o se anuló, se
+  // libera la pantalla; si el vendedor tiene una preventa sin revisar (hecha en
+  // otra PC), se bloquea aquí también.
+  const sincronizarRevision = async () => {
+    const local = leerVentaHecha();
+    try {
+      if (local) {
+        const { data } = await api.get<{ revisadoPor?: string | null; estado: string }>(`/ventas/${local.codVenta}`);
+        if (data.revisadoPor) ventaRevisada(local.codVenta, data.revisadoPor);
+        else if (data.estado === 'A') { limpiarPantalla(); flash(`La venta ${local.codVenta} fue anulada. Lista para una nueva venta.`, 'err'); }
+        return;
+      }
+      const { data } = await api.get<{ pendiente: { codVenta: string; total: number } | null }>('/ventas/revisiones/mia');
+      if (data.pendiente) {
+        const hecha: VentaHecha = { codVenta: data.pendiente.codVenta, total: Number(data.pendiente.total), pagoQr: null };
+        localStorage.setItem(VENTA_EN_REVISION, JSON.stringify(hecha));
+        setVentaHecha(hecha);
+      }
+    } catch { /* sin conexión: se vuelve a intentar */ }
+  };
+
   useEffect(() => {
-    const pendiente = leerVentaHecha();
-    if (!pendiente) return;
-    api.get<{ revisadoPor?: string | null; estado: string }>(`/ventas/${pendiente.codVenta}`)
-      .then(({ data }) => {
-        if (data.revisadoPor) ventaRevisada(pendiente.codVenta, data.revisadoPor);
-        else if (data.estado === 'A') { limpiarPantalla(); flash(`La venta ${pendiente.codVenta} fue anulada.`, 'err'); }
-      })
-      .catch(() => { /* sin conexión: sigue pidiendo la revisión */ });
+    const t = setTimeout(() => { void sincronizarRevision(); }, 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Mientras espera la revisión, se consulta cada 10 s (puede firmarse en otra PC)
+  useEffect(() => {
+    if (!ventaHecha) return;
+    const id = setInterval(() => { void sincronizarRevision(); }, 10_000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ventaHecha?.codVenta]);
+  useAlCambiarStock(() => { void sincronizarRevision(); }, { ruta: '/ventas/nueva' });
 
   const cancelarVenta = () => {
     if (ventaHecha) return;
@@ -449,7 +482,8 @@ export function NuevaVenta() {
               </div>
               <div style={{ fontSize: 12, color: BRAND.gray600, marginTop: 4 }}>
                 {ventaHecha.pagoQr ? <>Pagada por <strong>QR</strong> a la cuenta de <strong>{ventaHecha.pagoQr}</strong>. </> : <>Pago en <strong>efectivo</strong>. </>}
-                Ya está en Confirmar venta. Para empezar otra venta falta la <strong>revisión</strong>.
+                Ya está en Confirmar venta y en <strong>Revisiones pendientes</strong>. Para empezar otra venta falta la <strong>revisión</strong>:
+                un revisor puede firmarla aquí o desde su propia pantalla.
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>

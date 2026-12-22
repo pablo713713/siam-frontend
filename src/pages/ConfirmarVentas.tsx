@@ -17,6 +17,10 @@ interface VentaResumen {
   fecha: string;
   total: number;
   estado: string;
+  /** Revisor que firmó (vacío si todavía no se revisó). */
+  revisor?: string | null;
+  /** Confirmada en caja pero todavía sin la firma del revisor. */
+  revisionPendiente?: boolean;
   factura: number;
   tipoVenta: string;
   descuento: number;
@@ -71,6 +75,16 @@ function PendienteBadge() {
   return <span style={badgeStyle('gray')}>Pendiente</span>;
 }
 
+/** Ya confirmada en caja, pero sigue aquí hasta que un revisor firme. */
+const faltaSoloRevision = (v: { estado: string; revisionPendiente?: boolean }) =>
+  v.estado === 'C' && !!v.revisionPendiente;
+
+function EstadoBadge({ v }: { v: { estado: string; revisionPendiente?: boolean } }) {
+  return faltaSoloRevision(v)
+    ? <span style={badgeStyle('amber')}>Confirmada · falta revisión</span>
+    : <PendienteBadge />;
+}
+
 function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
   codVenta: string;
   onClose: () => void;
@@ -89,7 +103,7 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
     setError('');
     try {
       const { data } = await api.get<VentaDetalle>(`/ventas/${codVenta}`);
-      if (data.estado !== 'P') {
+      if (data.estado !== 'P' && !faltaSoloRevision(data)) {
         setError('Esta venta ya no está pendiente de confirmación.');
         setDetalle(data);
         return;
@@ -202,14 +216,16 @@ function DetalleDrawer({ codVenta, onClose, onConfirmed }: {
                 mensaje={
                   confirmadaLocal
                     ? '¡Venta confirmada! Ya pasó a Ventas realizadas.'
+                    : faltaSoloRevision(detalle)
+                    ? 'Ya se confirmó en caja. Sale de esta lista cuando un revisor firme la revisión.'
                     : detalle.revisadoPor
                     ? `Revisada por ${detalle.revisadoPor}. Lista para confirmar en caja.`
-                    : 'Preventa registrada. Puedes ajustar precios y confirmarla en caja.'
+                    : 'Preventa registrada. Puedes confirmarla en caja aunque todavía no esté revisada.'
                 }
               />
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
-                <PendienteBadge />
+                <EstadoBadge v={detalle} />
                 <span style={badgeStyle('gray')}>{detalle.tipoVenta === 'CO' ? 'Contado' : detalle.tipoVenta}</span>
                 {detalle.factura === 1 && <span style={badgeStyle('gray')}>Con factura</span>}
                 {detalle.pagoQr && (
@@ -352,12 +368,13 @@ export function ConfirmarVenta() {
     setLoading(true);
     setError('');
     try {
-      const params: Record<string, string | number> = { page: p, limit: 200, estado: 'P' };
+      // Preventas (P) y confirmadas que todavía esperan la firma del revisor
+      const params: Record<string, string | number> = { page: p, limit: 200, pendientes: 1 };
       if (d) params.fecha = d;
       if (h) params.fecha_fin = h;
       const { data } = await api.get('/ventas', { params });
       // El filtro local evita que una API antigua que ignore "estado" muestre ventas realizadas.
-      const pendientes = (data.data ?? []).filter((v: VentaResumen) => v.estado === 'P');
+      const pendientes = (data.data ?? []).filter((v: VentaResumen) => v.estado === 'P' || faltaSoloRevision(v));
       setVentas(pendientes);
       setMeta(data.meta ?? null);
       setPage(p);
@@ -382,7 +399,14 @@ export function ConfirmarVenta() {
     cargar(1, '', '');
   };
 
-  const totalPendiente = ventas.reduce((s, v) => s + Number(v.total), 0);
+  // La revisión puede firmarse en otra PC: la lista se vuelve a leer sola
+  useEffect(() => {
+    const id = setInterval(() => { void cargar(page); }, 20_000);
+    return () => clearInterval(id);
+  }, [cargar, page]);
+
+  const porCobrar = ventas.filter((v) => v.estado === 'P');
+  const totalPendiente = porCobrar.reduce((s, v) => s + Number(v.total), 0);
 
   const labelFecha = desde && hasta
     ? desde === hasta ? desde : `${desde} → ${hasta}`
@@ -445,7 +469,8 @@ export function ConfirmarVenta() {
       {!loading && ventas.length > 0 && (
         <div style={{ display: 'flex', gap: 16, marginBottom: 20, flexWrap: 'wrap' }}>
           {[
-            { label: 'Ventas pendientes', value: String(ventas.length) },
+            { label: 'Por confirmar en caja', value: String(porCobrar.length) },
+            { label: 'Confirmadas · falta revisión', value: String(ventas.length - porCobrar.length) },
             { label: 'Monto pendiente', value: fmtMoney(totalPendiente) },
           ].map(stat => (
             <div key={stat.label} style={{ background: BRAND.white, border: `1px solid ${BRAND.gray200}`, borderRadius: 10, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '1 1 220px' }}>
@@ -479,7 +504,7 @@ export function ConfirmarVenta() {
               <table style={S.table}>
                 <thead>
                   <tr>
-                    {['Código venta', 'Cliente', 'Vendedor', 'Fecha y hora', 'Total', 'Pago', 'Estado', ''].map(h => (
+                    {['Código venta', 'Cliente', 'Vendedor', 'Revisor', 'Fecha y hora', 'Total', 'Pago', 'Estado', ''].map(h => (
                       <th key={h} style={S.th}>{h}</th>
                     ))}
                   </tr>
@@ -500,6 +525,7 @@ export function ConfirmarVenta() {
                         <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombreCliente(v)}</div>
                       </td>
                       <td style={{ ...S.td, fontSize: 12 }}>{v.nomVendedor || v.codUsu}</td>
+                      <td style={{ ...S.td, fontSize: 12 }}>{v.revisor ?? ''}</td>
                       <td style={{ ...S.td, fontSize: 12, whiteSpace: 'nowrap' }}>{fmtDate(v.fecha)}</td>
                       <td style={{ ...S.td, textAlign: 'right' as const, fontWeight: 700 }}>{fmtMoney(Number(v.total))}</td>
                       <td style={{ ...S.td, fontSize: 12 }}>
@@ -507,7 +533,7 @@ export function ConfirmarVenta() {
                           ? <span style={{ fontWeight: 700, color: '#6b5200' }} title={`Cuenta QR: ${v.pagoQr}`}><i className="ti ti-qrcode" aria-hidden="true" /> QR · {v.pagoQr}</span>
                           : <span style={{ color: BRAND.gray600 }}>Efectivo</span>}
                       </td>
-                      <td style={S.td}><PendienteBadge /></td>
+                      <td style={S.td}><EstadoBadge v={v} /></td>
                       <td style={{ ...S.td, textAlign: 'center' as const }}><i className="ti ti-chevron-right" style={{ color: BRAND.gray400, fontSize: 16 }} /></td>
                     </tr>
                     );

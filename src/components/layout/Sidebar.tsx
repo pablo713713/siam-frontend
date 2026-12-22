@@ -49,6 +49,7 @@ const NAV: NavItem[] = [
   { section: 'Ventas' },
   { icon: 'ti-shopping-cart',    label: 'Nueva Venta',       to: '/ventas/nueva', requiredRole: 'Vendedor'      },
   { icon: 'ti-shopping-cart',    label: 'Confirmar Venta',   to: '/ventas/confirmar', requiredRole: 'Vendedor'  },
+  { icon: 'ti-checklist',        label: 'Revisiones pendientes', to: '/ventas/revisiones', anyRole: ['Revisor', 'Administrador'] },
   { icon: 'ti-receipt',          label: 'Ventas realizadas', to: '/ventas',       requiredRole: 'Administrador' },
   // Área de créditos: rol Créditos (separado de Vendedor) y Administrador
   { section: 'Créditos' },
