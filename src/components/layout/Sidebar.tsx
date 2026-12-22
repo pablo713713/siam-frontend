@@ -55,6 +55,8 @@ const NAV: NavItem[] = [
   { icon: 'ti-wallet',           label: 'Clientes con Créditos', to: '/creditos',            anyRole: ROLES_CREDITOS },
   { icon: 'ti-wallet',           label: 'Créditos Abiertos',     to: '/creditos/abiertos',   anyRole: ROLES_CREDITOS },
   { icon: 'ti-receipt-2',        label: 'Créditos realizados',   to: '/creditos/realizados', anyRole: ROLES_CREDITOS },
+  { section: 'Reportes' },
+  { icon: 'ti-report-analytics', label: 'Reporte de existencias', to: '/reportes/existencias', anyRole: ['Administrador', 'Reportes'] },
   { section: 'Devoluciones' },
   { icon: 'ti-arrow-back-up',    label: 'Devoluciones',      to: '/devoluciones', anyRole: ROLES_CREDITOS },
 ];
