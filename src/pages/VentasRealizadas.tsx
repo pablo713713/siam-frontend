@@ -18,6 +18,9 @@ export interface VentaResumen {
   codUsu: string;
   /** Nombre y apellido del vendedor. */
   nomVendedor?: string | null;
+  /** Revisor que firmó (vacío si todavía no se revisó). */
+  revisor?: string | null;
+  revisionPendiente?: boolean;
   nomCliente: string | null;
   apeCliente: string | null;
   razonSocial: string | null;
@@ -681,7 +684,7 @@ export function VentasRealizadas() {
               <table style={S.table}>
                 <thead>
                   <tr>
-                    {['Código venta', 'Cliente', 'Fecha y hora', 'Total', 'Estado', ''].map(h => (
+                    {['Código venta', 'Cliente', 'Fecha y hora', 'Total', 'Revisor', 'Estado', ''].map(h => (
                       <th key={h} style={S.th}>{h}</th>
                     ))}
                   </tr>
@@ -708,6 +711,10 @@ export function VentasRealizadas() {
                       </td>
                       <td style={{ ...S.td, fontSize: 12, whiteSpace: 'nowrap' }}>{fmtDate(v.fecha)}</td>
                       <td style={{ ...S.td, textAlign: 'right' as const, fontWeight: 700 }}>{fmtMoney(Number(v.total ))}</td>
+                      <td style={{ ...S.td, fontSize: 12 }}>
+                        {v.revisor ?? ''}
+                        {v.revisionPendiente && <span style={{ ...badgeStyle('amber'), marginLeft: 4 }}>Falta revisión</span>}
+                      </td>
                       <td style={S.td}>{estadoBadge(v.estado)}</td>
                       <td style={{ ...S.td, textAlign: 'center' as const }}>
                         <i className="ti ti-chevron-right" style={{ color: BRAND.gray400, fontSize: 16 }} />
