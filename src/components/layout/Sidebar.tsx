@@ -217,7 +217,12 @@ export function Sidebar({ abierto = false, onCerrar, onAlternar, logoRef }: Side
       </nav>
 
       <div className={css.userArea}>
-        <div className={css.userInner}>
+        <div
+          className={css.userInner} role="link" tabIndex={0} title="Mi perfil"
+          style={{ cursor: 'pointer' }}
+          onClick={() => navigate('/perfil')}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate('/perfil'); } }}
+        >
           <div className={css.avatar}>{initials}</div>
           <div className={css.userInfo}>
             <div className={css.userName}>

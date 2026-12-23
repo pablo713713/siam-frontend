@@ -30,6 +30,8 @@ import { CreditosAbiertos } from './pages/CreditosAbiertos';
 import { CreditosRealizados } from './pages/CreditosRealizados';
 import { ReporteExistencias } from './pages/ReporteExistencias';
 import { RevisionesPendientes } from './pages/RevisionesPendientes';
+import { MiPerfil } from './pages/MiPerfil';
+import { esAltLetra, HistorialPantallas } from './utils/atajos';
 import { Auditoria } from './pages/Auditoria';
 import { PagosQr } from './pages/PagosQr';
 import { RegistroProductos } from './pages/RegistroProductos';
@@ -86,6 +88,8 @@ const RUTAS: RutaApp[] = [
   { path: '/devoluciones', element: <Devoluciones />, roles: CREDITOS },
   { path: '/reportes/existencias', element: <ReporteExistencias />, roles: ['Reportes', 'Administrador'] },
   { path: '/ventas/revisiones', element: <RevisionesPendientes />, roles: ['Revisor', 'Administrador'] },
+  // Cualquier usuario con sesión
+  { path: '/perfil', element: <MiPerfil /> },
 ];
 
 const rutasRouter = RUTAS.map((r) => (
@@ -112,6 +116,8 @@ function PantallasVivas() {
   const abiertas = useRef(new Map<string, Location>());
   const scrolls = useRef(new Map<string, number>());
   const anterior = useRef<string | null>(null);
+  // Alt + Z: pantallas visitadas, para volver a la anterior
+  const historial = useRef(new HistorialPantallas());
 
   const coincidencias = RUTAS.filter((r) => matchPath(r.path, location.pathname));
   const esRuta = coincidencias.length > 0;
@@ -150,9 +156,33 @@ function PantallasVivas() {
     return () => main.removeEventListener('scroll', guardar);
   }, [clave]);
 
-  // Ctrl + B: ir a Búsqueda avanzada con el cursor en el campo de búsqueda
+  const rutaActual = location.pathname + location.search;
+  const registrable = isAuthenticated && esRuta && !sinPermiso;
+  useEffect(() => {
+    if (!isAuthenticated) historial.current.limpiar();
+    else if (registrable) historial.current.visitar(rutaActual);
+  }, [rutaActual, registrable, isAuthenticated]);
+
+  const esAdmin = usuario?.roles?.includes('Administrador') ?? false;
+
+  // Atajos (ver utils/atajos.ts):
+  //  Ctrl + B: Búsqueda avanzada con el cursor en el campo de búsqueda
+  //  Alt + C:  Confirmar venta (solo Administrador; a los demás no les hace nada)
+  //  Alt + Z:  volver a la pantalla anterior
   useEffect(() => {
     const alPresionar = (e: KeyboardEvent) => {
+      if (!isAuthenticated) return;
+      if (esAltLetra(e, 'c')) {
+        e.preventDefault();
+        if (esAdmin) navigate('/ventas/confirmar');
+        return;
+      }
+      if (esAltLetra(e, 'z')) {
+        e.preventDefault();
+        const ruta = historial.current.anterior();
+        if (ruta) navigate(ruta);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         navigate('/busqueda');
@@ -166,7 +196,7 @@ function PantallasVivas() {
     };
     window.addEventListener('keydown', alPresionar);
     return () => window.removeEventListener('keydown', alPresionar);
-  }, [navigate]);
+  }, [navigate, esAdmin, isAuthenticated]);
 
   if (location.pathname === '/login') return <Login />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
