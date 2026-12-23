@@ -209,7 +209,8 @@
   position: absolute;
   bottom: 4px;
   transform: translateX(-50%);
-  transition: left 0.85s ease-out;
+  /* Desaceleración suave al llegar, como pisando el freno progresivamente */
+  transition: left 1.65s cubic-bezier(0.12, 0.86, 0.22, 1);
   will-change: left;
   display: flex;
   flex-direction: column;
@@ -276,7 +277,15 @@
 .estela2 { animation-delay: 0.12s; }
 .estela3 { animation-delay: 0.24s; }
 
-/* FASE 2: REPOSO */
+/* FASE 2: FRENANDO (desacelera suavemente, luz de freno, cabeceo e inercia en cajas) */
+.truckFrenando .estelasWrap { opacity: 0; }
+.truckFrenando .luzFrenoGlow { animation: pulsoFreno 0.88s ease-out forwards; }
+.truckFrenando .truckBody { animation: frenarCuerpo 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.truckFrenando .cajasCarga { animation: inerciaCajas 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.truckFrenando .ruedaTrasera { animation: frenarRueda 0.88s cubic-bezier(0.08, 0.88, 0.2, 1) forwards; }
+.truckFrenando .ruedaDelantera { animation: frenarRueda 0.88s cubic-bezier(0.08, 0.88, 0.2, 1) forwards; }
+
+/* FASE 3: REPOSO (coincide con el último frame del frenado: cero salto) */
 .truckReposo .truckBody,
 .truckReposo .cajasCarga {
   transform: none;

@@ -3,7 +3,7 @@ import type { Almacen } from '../../types';
 import css from './TraspasoAlmacenesVisual.module.css';
 
 export type EstadoEnvioVisual = 'preparando' | 'enviando' | 'entregado';
-type FaseCamion = 'reposo' | 'viajando';
+type FaseCamion = 'reposo' | 'viajando' | 'frenando';
 
 export interface TraspasoAlmacenesVisualProps {
   /** Modalidad actual: INTERNO, EXTERNO o INGRESO (Importaciones). */
@@ -130,7 +130,8 @@ function CamionCarga({
   const uid = useId().replace(/:/g, '');
   const mostrarCajas = !descargado && cajas > 0;
   const cantCajas = Math.min(3, cajas);
-  const faseCls = fase === 'viajando' ? css.truckViajando : css.truckReposo;
+  const faseCls =
+    fase === 'viajando' ? css.truckViajando : fase === 'frenando' ? css.truckFrenando : css.truckReposo;
 
   return (
     <svg
@@ -193,6 +194,10 @@ function CamionCarga({
         <line x1="23" y1="30.2" x2="23" y2="36.8" stroke="#CBD5E1" strokeWidth="0.9" />
         <line x1="31" y1="30.2" x2="31" y2="36.8" stroke="#CBD5E1" strokeWidth="0.9" />
         <rect x="40.5" y="18.5" width="1.8" height="11.5" rx="0.8" fill="#DCE3EA" stroke="#94A3B8" strokeWidth="0.5" />
+
+        {/* Luz de freno trasera */}
+        <circle className={css.luzFrenoGlow} cx="15.8" cy="34.2" r="3.6" fill="#FF3B30" />
+        <rect x="15" y="32.6" width="2" height="2.8" rx="0.6" fill={fase === 'frenando' ? '#FF3B30' : '#D72626'} />
 
         <path
           d="M42.5 38V19C42.5 17.3 43.8 16.2 45.6 16.2H55.5C57.2 16.2 58.6 17.1 59.5 18.6L64.2 26.5C65.3 28.3 65.8 30.3 65.8 32.3V36.2C65.8 37.5 64.7 38.5 63.3 38.5L42.5 38Z"
@@ -303,7 +308,10 @@ export function TraspasoAlmacenesVisual({
     }
 
     timer1Ref.current = window.setTimeout(() => {
-      setFaseCamion('reposo');
+      setFaseCamion('frenando');
+      timer2Ref.current = window.setTimeout(() => {
+        setFaseCamion('reposo');
+      }, 880);
     }, durViajeMs);
   };
 
@@ -332,7 +340,8 @@ export function TraspasoAlmacenesVisual({
       limpiarTimers();
       setSinTransicion(false);
       setPosicionPct(82);
-      setFaseCamion('reposo');
+      setFaseCamion('frenando');
+      timer2Ref.current = window.setTimeout(() => setFaseCamion('reposo'), 880);
     } else if (estadoEnvio === 'preparando') {
       limpiarTimers();
       setSinTransicion(false);
@@ -374,7 +383,7 @@ export function TraspasoAlmacenesVisual({
     : 0;
 
   const origenCortinaAbierta = abierto === 'origen' || enTransito || totalProductos > 0;
-  const destinoCortinaAbierta = abierto === 'destino' || enTransito || entregado;
+  const destinoCortinaAbierta = abierto === 'destino' || enTransito || faseCamion === 'frenando' || entregado;
 
   const listaAbierta = abierto === 'origen' ? origenes : abierto === 'destino' ? destinos : [];
   const seleccionadoAbierto = abierto === 'origen' ? almacenOrigen : almacenDestino;
