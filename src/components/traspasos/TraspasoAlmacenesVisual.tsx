@@ -262,16 +262,22 @@ export function TraspasoAlmacenesVisual({
   const [posicionPct, setPosicionPct] = useState<number>(24);
   const [sinTransicion, setSinTransicion] = useState(false);
   const [faseCamion, setFaseCamion] = useState<FaseCamion>('reposo');
+  const [puertaOrigenAbierta, setPuertaOrigenAbierta] = useState(true);
+  const [puertaDestinoAbierta, setPuertaDestinoAbierta] = useState(false);
   const [pulsoCaja, setPulsoCaja] = useState(false);
 
   const rutaAnteriorRef = useRef(`${almacenOrigen}->${almacenDestino}`);
   const estadoPrevRef = useRef<EstadoEnvioVisual>(estadoEnvio);
   const unidadesPrevRef = useRef(totalUnidades);
+  const timerCerrarOrigenRef = useRef<number | null>(null);
+  const timerAbrirDestinoRef = useRef<number | null>(null);
   const timer1Ref = useRef<number | null>(null);
   const timer2Ref = useRef<number | null>(null);
   const timerCajaRef = useRef<number | null>(null);
 
   const limpiarTimers = () => {
+    if (timerCerrarOrigenRef.current) window.clearTimeout(timerCerrarOrigenRef.current);
+    if (timerAbrirDestinoRef.current) window.clearTimeout(timerAbrirDestinoRef.current);
     if (timer1Ref.current) window.clearTimeout(timer1Ref.current);
     if (timer2Ref.current) window.clearTimeout(timer2Ref.current);
   };
@@ -288,9 +294,22 @@ export function TraspasoAlmacenesVisual({
     return () => window.removeEventListener('keydown', alTeclar);
   }, [abierto]);
 
-  /** Mueve el camión suavemente desde `desdePct` hasta `hastaPct`, frenando progresivamente al llegar. */
-  const iniciarTrayecto = (desdePct: number | null, hastaPct: number, durViajeMs = 950) => {
+  /**
+   * Mueve el camión suavemente desde `desdePct` hasta `hastaPct` coordinando las puertas:
+   * 1) Se abre la puerta del origen para que salga el camión.
+   * 2) Una vez en la carretera, la puerta del origen se cierra detrás de él.
+   * 3) Al acercarse al destino (si `abreDestino`), la puerta del destino se abre para recibirlo.
+   */
+  const iniciarTrayecto = (
+    desdePct: number | null,
+    hastaPct: number,
+    durViajeMs = 950,
+    abreDestino = false,
+  ) => {
     limpiarTimers();
+    setPuertaOrigenAbierta(true);
+    setPuertaDestinoAbierta(false);
+
     if (desdePct !== null) {
       setSinTransicion(true);
       setPosicionPct(desdePct);
@@ -307,6 +326,18 @@ export function TraspasoAlmacenesVisual({
       setPosicionPct(hastaPct);
     }
 
+    // Solo al salir rumbo al destino se cierra la puerta del almacén origen detrás del camión
+    if (abreDestino) {
+      timerCerrarOrigenRef.current = window.setTimeout(() => {
+        setPuertaOrigenAbierta(false);
+      }, 420);
+
+      // Justo antes de llegar al destino, se abre su puerta para recibir el camión
+      timerAbrirDestinoRef.current = window.setTimeout(() => {
+        setPuertaDestinoAbierta(true);
+      }, Math.max(480, durViajeMs - 260));
+    }
+
     timer1Ref.current = window.setTimeout(() => {
       setFaseCamion('frenando');
       timer2Ref.current = window.setTimeout(() => {
@@ -315,15 +346,16 @@ export function TraspasoAlmacenesVisual({
     }, durViajeMs);
   };
 
-  // Al cambiar almacén origen o destino: pequeño recorrido demostrativo con frenado suave
+  // Al cambiar almacén origen o destino: sale del origen (puerta abre y cierra) y se acomoda
   useEffect(() => {
     const actual = `${almacenOrigen}->${almacenDestino}`;
+    // Al cambiar almacén origen o destino: se abre origen, sale el camión y cierra brevemente o queda listo
     if (
       rutaAnteriorRef.current !== actual &&
       almacenDestino &&
       (!esTraspaso || (almacenOrigen && almacenOrigen !== almacenDestino))
     ) {
-      iniciarTrayecto(18, totalProductos > 0 ? 34 : 26, 780);
+      iniciarTrayecto(18, totalProductos > 0 ? 34 : 26, 780, false);
     }
     rutaAnteriorRef.current = actual;
   }, [almacenOrigen, almacenDestino, esTraspaso, totalProductos]);
@@ -335,16 +367,20 @@ export function TraspasoAlmacenesVisual({
     estadoPrevRef.current = estadoEnvio;
 
     if (estadoEnvio === 'enviando') {
-      iniciarTrayecto(18, 82, 1050);
+      iniciarTrayecto(18, 82, 1050, true);
     } else if (estadoEnvio === 'entregado') {
       limpiarTimers();
       setSinTransicion(false);
       setPosicionPct(82);
+      setPuertaOrigenAbierta(false);
+      setPuertaDestinoAbierta(true);
       setFaseCamion('frenando');
       timer2Ref.current = window.setTimeout(() => setFaseCamion('reposo'), 880);
     } else if (estadoEnvio === 'preparando') {
       limpiarTimers();
       setSinTransicion(false);
+      setPuertaOrigenAbierta(true);
+      setPuertaDestinoAbierta(false);
       setFaseCamion('reposo');
       setPosicionPct(totalProductos > 0 ? 30 : 24);
     }
@@ -382,8 +418,8 @@ export function TraspasoAlmacenesVisual({
     ? 2
     : 0;
 
-  const origenCortinaAbierta = abierto === 'origen' || enTransito || totalProductos > 0;
-  const destinoCortinaAbierta = abierto === 'destino' || enTransito || faseCamion === 'frenando' || entregado;
+  const origenCortinaAbierta = abierto === 'origen' || puertaOrigenAbierta;
+  const destinoCortinaAbierta = abierto === 'destino' || puertaDestinoAbierta;
 
   const listaAbierta = abierto === 'origen' ? origenes : abierto === 'destino' ? destinos : [];
   const seleccionadoAbierto = abierto === 'origen' ? almacenOrigen : almacenDestino;
