@@ -26,6 +26,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/creditos/realizados':'Créditos realizados',
   '/reportes/existencias':'Reporte de existencias',
   '/ventas/revisiones':'Revisiones pendientes',
+  '/perfil':'Mi perfil',
   '/devoluciones':'Devoluciones',
   '/pagos-qr':    'Pagos por QR',
   '/importaciones': 'Importaciones',
@@ -97,8 +98,13 @@ export function Topbar({ menuAbierto = false, onAlternarMenu, hamburguesaRef }: 
 
       <div className={css.userArea}>
         {puedeVender && <CarritoTopbar />}
-        <div className={css.avatar}>{initials}</div>
-        <span className={css.userName}>{usuario?.alias}</span>
+        <button
+          type="button" onClick={() => navigate('/perfil')} title="Mi perfil"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: 'inherit', font: 'inherit' }}
+        >
+          <div className={css.avatar}>{initials}</div>
+          <span className={css.userName}>{usuario?.alias}</span>
+        </button>
         <button
           onClick={() => { logout(); navigate('/login'); }}
           title="Cerrar sesion"
