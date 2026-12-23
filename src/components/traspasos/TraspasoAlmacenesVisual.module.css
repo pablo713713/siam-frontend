@@ -1,135 +1,87 @@
 .root {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
-/* ─── Escenario principal: Origen ── Carretera ── Destino ─── */
-.escenario {
+.escena {
+  border-radius: 12px;
+  background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 68%);
+  padding: 12px 16px 14px;
+  transition: background 0.3s ease;
+}
+
+.escenaEntregado {
+  background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 70%);
+}
+
+/* ─── Patio continuo: Almacén Origen ── Carretera ── Almacén Destino ─── */
+.patio {
   display: grid;
-  grid-template-columns: minmax(175px, 230px) minmax(170px, 1fr) minmax(175px, 230px);
-  align-items: stretch;
-  gap: 14px;
+  grid-template-columns: minmax(145px, 200px) minmax(165px, 1fr) minmax(145px, 200px);
+  align-items: end;
+  gap: 4px;
 }
 
-.escenarioIngreso {
-  grid-template-columns: minmax(150px, 195px) minmax(160px, 1fr) minmax(185px, 240px);
-}
-
-/* ─── Tarjeta visual de cada almacén ─── */
-.almacenCard {
+.almacenSpot {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 12px 14px 13px;
+  padding: 6px 8px 4px;
+  border: 0;
   border-radius: 12px;
-  border: 1.5px solid #E5E7EB;
-  background: linear-gradient(180deg, #FFFFFF 0%, #F9FAFB 100%);
+  background: transparent;
   cursor: pointer;
   font-family: inherit;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease, background 0.25s ease;
+  transition: transform 0.2s ease, background 0.2s ease;
 }
 
-.almacenCard:hover:not(:disabled) {
-  border-color: #D72626;
-  box-shadow: 0 6px 18px rgba(215, 38, 38, 0.09);
+.almacenSpot:hover:not(:disabled) {
+  background: rgba(215, 38, 38, 0.04);
   transform: translateY(-2px);
 }
 
-.almacenCard:focus-visible {
+.almacenSpot:focus-visible {
   outline: 2px solid #D72626;
   outline-offset: 2px;
 }
 
-.almacenCardAbierto {
-  border-color: #D72626;
-  background: linear-gradient(180deg, #FFF8F8 0%, #FFFFFF 100%);
-  box-shadow: 0 0 0 3px rgba(215, 38, 38, 0.12);
+.spotAbierto {
+  background: rgba(215, 38, 38, 0.055);
 }
 
-.almacenBloqueado {
+.spotBloqueado {
   cursor: default;
-  background: #F9FAFB;
 }
 
-.almacenRecibido {
-  border-color: #16A34A;
-  background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 100%);
-  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
+.spotEntregado .spotNombre {
+  color: #15803D;
 }
 
-.almacenImport {
-  cursor: default;
-  border-style: dashed;
-  border-color: #CBD5E1;
-  background: #F8FAFC;
-  justify-content: center;
-}
-
-.importIconWrap {
-  width: 54px;
-  height: 54px;
-  margin: 6px 0 8px;
-  border-radius: 14px;
+.importBadge {
+  width: 66px;
+  height: 66px;
+  margin-bottom: 6px;
+  border-radius: 50%;
   background: #141414;
   color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 26px;
+  font-size: 28px;
 }
 
-.almacenTagRow {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.tagOrigen,
-.tagDestino,
-.tagImport,
-.tagPrincipal,
-.tagPrincipalMini {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-}
-
-.tagOrigen { background: #F1F5F9; color: #334155; }
-.tagDestino { background: #FEE2E2; color: #B91C1C; }
-.tagImport { background: #E0F2FE; color: #0369A1; }
-.tagPrincipal { background: #141414; color: #FFFFFF; margin-left: auto; }
-.tagPrincipalMini { background: #141414; color: #FFFFFF; margin-left: 6px; font-size: 9px; padding: 1px 5px; }
-
-.chevron {
-  font-size: 15px;
-  color: #6B7280;
-  margin-left: auto;
-}
-
-/* ─── Edificio SVG + cortina metálica animada ─── */
+/* ─── Edificio SVG ─── */
 .edificioSvg {
-  width: 82px;
-  height: 62px;
+  width: 104px;
+  height: 68px;
   display: block;
-  margin: 2px 0 6px;
 }
 
 .edificioMini {
-  width: 48px;
-  height: 36px;
-  margin: 0;
-  flex-shrink: 0;
+  width: 68px;
+  height: 45px;
 }
 
 .cortina {
@@ -139,73 +91,64 @@
 }
 
 .puertaAbierta .cortina {
-  transform: scaleY(0.16);
+  transform: scaleY(0.15);
 }
 
-.almacenCard:hover:not(:disabled) .cortina {
-  transform: scaleY(0.28);
+.almacenSpot:hover:not(:disabled) .cortina,
+.opcionEdificio:hover .cortina {
+  transform: scaleY(0.22);
 }
 
-.almacenNombre {
-  font-size: 13.5px;
+.spotMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 5px;
+  gap: 3px;
+}
+
+.rolChipOrigen,
+.rolChipDestino,
+.rolChipImport {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+}
+
+.rolChipOrigen { background: #E2E8F0; color: #334155; }
+.rolChipDestino { background: #FEE2E2; color: #B91C1C; }
+.rolChipImport { background: #E0F2FE; color: #0369A1; }
+
+.spotNombre {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
   font-weight: 800;
   color: #141414;
   line-height: 1.2;
-  word-break: break-word;
 }
 
-.almacenSub {
-  font-size: 11px;
-  color: #6B7280;
-  margin-top: 3px;
-}
-
-/* ─── Columna central: carretera + camión transportando ─── */
-.rutaCol {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 6px 4px;
-  min-width: 0;
-}
-
-.rutaEstado {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 6px;
-}
-
-.rutaPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #4B5563;
-  background: #F3F4F6;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pillActivo {
-  background: #FFF1F1;
+.chevron {
+  font-size: 14px;
   color: #D72626;
 }
 
-.pillOk {
-  background: #DCFCE7;
-  color: #15803D;
+/* ─── Carretera central al ras del suelo de ambos almacenes ─── */
+.tramoRuta {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 32px;
+  min-width: 0;
 }
 
 .carretera {
   position: relative;
   height: 58px;
-  display: flex;
-  align-items: flex-end;
   overflow: hidden;
 }
 
@@ -234,7 +177,7 @@
     transparent 20px
   );
   background-size: 40px 2px;
-  animation: asfaltoCorrer 0.45s linear infinite;
+  animation: asfaltoCorrer 0.48s linear infinite;
 }
 
 .flechas {
@@ -243,46 +186,39 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
+  gap: 20px;
   font-size: 18px;
   font-weight: 800;
-  color: #E5E7EB;
+  color: #E2E8F0;
   pointer-events: none;
   user-select: none;
 }
 
-.rutaPistaBase {
-  height: 4px;
+.lineaSuelo {
+  height: 3px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #E2E8F0 0%, #CBD5E1 50%, #E2E8F0 100%);
+  background: linear-gradient(90deg, #CBD5E1 0%, #94A3B8 50%, #CBD5E1 100%);
 }
 
-.rutaEntregado .rutaPistaBase {
+.escenaEntregado .lineaSuelo {
   background: linear-gradient(90deg, #86EFAC 0%, #16A34A 100%);
 }
 
-/* ─── Posición y trayecto del camioncito ─── */
+/* ─── Camioncito con desaceleración larga y natural ─── */
 .camionMover {
   position: absolute;
   bottom: 4px;
   transform: translateX(-50%);
-  transition: left 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: left 0.85s ease-out;
+  will-change: left;
   display: flex;
   flex-direction: column;
   align-items: center;
   pointer-events: none;
 }
 
-.posOrigen { left: 22%; }
-.posCargado { left: 30%; }
-.posDestino { left: 82%; }
-
-.posPreviewRun {
-  animation: trayectoPreview 1.45s cubic-bezier(0.25, 0.9, 0.35, 1) forwards;
-}
-
-.posTransitoLoop {
-  animation: trayectoEnvio 1.5s cubic-bezier(0.35, 0.05, 0.65, 0.95) infinite;
+.sinTransicion {
+  transition: none !important;
 }
 
 .badgeCarga {
@@ -305,7 +241,6 @@
   animation: reboteCarga 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* ─── Animaciones del camioncito de carga ─── */
 .truckSvg {
   width: 66px;
   height: 43px;
@@ -313,79 +248,77 @@
   overflow: visible;
 }
 
-.estelasWrap {
+.truckBody,
+.cajasCarga,
+.ruedaTrasera,
+.ruedaDelantera {
+  transform-box: view-box;
+}
+
+.truckBody { transform-origin: 42px 36px; }
+.cajasCarga { transform-origin: 29px 30px; }
+.ruedaTrasera { transform-origin: 28.5px 42px; }
+.ruedaDelantera { transform-origin: 54.5px 42px; }
+
+.estelasWrap,
+.luzFrenoGlow {
   opacity: 0;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.5s ease;
 }
 
-.truckEnMarcha .estelasWrap {
-  opacity: 1;
-}
-
-.truckEnMarcha .truckBody {
-  transform-box: view-box;
-  transform-origin: 42px 36px;
-  animation: marchaCamion 0.44s ease-in-out infinite;
-}
-
-.truckEnMarcha .ruedaTrasera {
-  transform-box: view-box;
-  transform-origin: 28.5px 42px;
-  animation: girar 0.28s linear infinite;
-}
-
-.truckEnMarcha .ruedaDelantera {
-  transform-box: view-box;
-  transform-origin: 54.5px 42px;
-  animation: girar 0.28s linear infinite;
-}
-
-.truckEnMarcha .estela {
-  animation: estelaMover 0.35s ease-out infinite;
-}
-
+/* FASE 1: VIAJANDO */
+.truckViajando .estelasWrap { opacity: 1; }
+.truckViajando .truckBody { animation: marchaCamion 0.46s ease-in-out infinite; }
+.truckViajando .ruedaTrasera { animation: girar 0.3s linear infinite; }
+.truckViajando .ruedaDelantera { animation: girar 0.3s linear infinite; }
+.truckViajando .estela { animation: estelaMover 0.36s ease-out infinite; }
 .estela1 { animation-delay: 0s; }
 .estela2 { animation-delay: 0.12s; }
 .estela3 { animation-delay: 0.24s; }
 
-/* ─── Galería desplegable de almacenes ─── */
-.galeriaWrap {
-  border: 1px solid #E5E7EB;
-  border-radius: 12px;
-  background: #F9FAFB;
-  padding: 14px 16px;
-  animation: abrirGaleria 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+/* FASE 2: REPOSO */
+.truckReposo .truckBody,
+.truckReposo .cajasCarga {
+  transform: none;
 }
 
-.galeriaHead {
+/* ─── Bandeja abierta de almacenes (sin códigos) ─── */
+.bandeja {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #E2E8F0;
+  animation: abrirBandeja 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bandejaHead {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
-.galeriaTitulo {
+.bandejaTitulo {
   display: block;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   color: #141414;
 }
 
-.galeriaAyuda {
+.bandejaAyuda {
   display: block;
-  font-size: 11.5px;
+  font-size: 11px;
   color: #6B7280;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .cerrarBtn {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  border: 1px solid #E5E7EB;
-  background: #FFFFFF;
-  color: #6B7280;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 0;
+  background: #F1F5F9;
+  color: #475569;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -394,93 +327,99 @@
 }
 
 .cerrarBtn:hover {
-  border-color: #D72626;
+  background: #FEE2E2;
   color: #D72626;
 }
 
-.galeriaGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-  gap: 10px;
-}
-
-.opcionCard {
+.bandejaFila {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
-  padding: 10px 12px;
+}
+
+.opcionEdificio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 118px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2.5px solid transparent;
   border-radius: 10px;
-  border: 1.5px solid #E5E7EB;
-  background: #FFFFFF;
+  background: transparent;
   cursor: pointer;
-  text-align: left;
   font-family: inherit;
-  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+  transition: background 0.15s, transform 0.15s, border-color 0.15s;
 }
 
-.opcionCard:hover {
-  border-color: #D72626;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
-}
-
-.opcionCard:hover .cortina {
-  transform: scaleY(0.22);
+.opcionEdificio:hover {
+  background: #F1F5F9;
+  transform: translateY(-2px);
 }
 
 .opcionActiva {
-  border-color: #D72626;
-  background: #FFF5F5;
-  box-shadow: 0 0 0 2px rgba(215, 38, 38, 0.12);
-}
-
-.opcionInfo {
-  flex: 1;
-  min-width: 0;
+  background: #FFF1F1;
+  border-bottom-color: #D72626;
 }
 
 .opcionNombre {
-  font-size: 12.5px;
+  margin-top: 4px;
+  font-size: 12px;
   font-weight: 700;
   color: #141414;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
+  gap: 4px;
 }
 
-.opcionCod {
-  font-size: 11px;
-  color: #6B7280;
-  margin-top: 2px;
+.opcionTag {
+  font-size: 10px;
+  font-weight: 600;
+  color: #D72626;
+  margin-top: 1px;
 }
 
 .checkIcon {
-  font-size: 18px;
+  font-size: 14px;
   color: #D72626;
-  flex-shrink: 0;
 }
 
 .vacio {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 12px;
   color: #6B7280;
 }
 
 /* ─── Keyframes ─── */
-@keyframes trayectoPreview {
-  0% { left: 16%; }
-  75% { left: 84%; }
-  100% { left: 30%; }
-}
-
-@keyframes trayectoEnvio {
-  0% { left: 14%; }
-  100% { left: 88%; }
-}
-
 @keyframes marchaCamion {
-  0%, 100% { transform: translateY(0px) rotate(-2.5deg); }
-  50% { transform: translateY(-2.4px) rotate(-5.5deg); }
+  0%, 100% { transform: translateY(0px) rotate(-2deg); }
+  50% { transform: translateY(-2.2px) rotate(-4.5deg); }
+}
+
+@keyframes frenarCuerpo {
+  0% { transform: translate(0px, -1px) rotate(-2deg); }
+  34% { transform: translate(2.2px, 1.4px) rotate(4.2deg); }
+  68% { transform: translate(-0.4px, -0.4px) rotate(-1.1deg); }
+  100% { transform: translate(0px, 0px) rotate(0deg); }
+}
+
+@keyframes inerciaCajas {
+  0% { transform: translateX(0px) rotate(0deg); }
+  34% { transform: translateX(1.8px) rotate(3.2deg); }
+  68% { transform: translateX(-0.4px) rotate(-0.8deg); }
+  100% { transform: translateX(0px) rotate(0deg); }
+}
+
+@keyframes frenarRueda {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(250deg); }
+}
+
+@keyframes pulsoFreno {
+  0% { opacity: 0.72; }
+  65% { opacity: 0.55; }
+  100% { opacity: 0; }
 }
 
 @keyframes reboteCarga {
@@ -504,41 +443,42 @@
   100% { opacity: 0.12; transform: translateX(-4.5px); }
 }
 
-@keyframes abrirGaleria {
-  from { opacity: 0; transform: translateY(-6px); }
+@keyframes abrirBandeja {
+  from { opacity: 0; transform: translateY(-5px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* ─── Responsive (móvil / tablet angosta) ─── */
 @media (max-width: 720px) {
-  .escenario,
-  .escenarioIngreso {
+  .patio {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 8px;
+  }
+
+  .tramoRuta {
+    padding-bottom: 4px;
   }
 
   .carretera {
-    height: 52px;
+    height: 50px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cortina,
   .camionMover,
-  .almacenCard,
-  .opcionCard {
+  .almacenSpot,
+  .opcionEdificio {
     transition: none;
   }
 
-  .posPreviewRun,
-  .posTransitoLoop,
   .truckBody,
+  .cajasCarga,
   .ruedaTrasera,
   .ruedaDelantera,
   .estela,
+  .luzFrenoGlow,
   .asfaltoActivo,
-  .cajasCarga,
-  .galeriaWrap {
+  .bandeja {
     animation: none !important;
   }
 }
