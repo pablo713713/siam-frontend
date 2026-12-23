@@ -1,10 +1,11 @@
 import { avisarStockCambiado } from '../utils/eventosStock';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { BRAND, S, badgeStyle, btnStyle } from '../components/ui/tokens';
 import { FirmaTraspasoModal } from '../components/traspasos/FirmaTraspasoModal';
+import { TraspasoAlmacenesVisual, type EstadoEnvioVisual } from '../components/traspasos/TraspasoAlmacenesVisual';
 import { NuevoProductoModal } from '../components/productos/NuevoProductoModal';
 import type {
   Almacen,
@@ -115,6 +116,31 @@ export function MovimientosAlmacen({ modo = 'MOVIMIENTOS' }: { modo?: ModoPantal
   const [reposicion, setReposicion] = useState(false);
   // Almacén cuyo stock muestran los resultados de la búsqueda
   const [stockDe, setStockDe] = useState('');
+  // Animación visual del camión transportando mercadería entre almacenes
+  const [estadoEnvio, setEstadoEnvio] = useState<EstadoEnvioVisual>('preparando');
+  const [ultimoEnvio, setUltimoEnvio] = useState<{ origen: string; destino: string; unidades: number } | null>(null);
+  const timerEnvioRef = useRef<number | null>(null);
+  const timerResetRef = useRef<number | null>(null);
+
+  const limpiarTimersEnvio = () => {
+    if (timerEnvioRef.current) window.clearTimeout(timerEnvioRef.current);
+    if (timerResetRef.current) window.clearTimeout(timerResetRef.current);
+  };
+
+  useEffect(() => limpiarTimersEnvio, []);
+
+  const dispararEntregaVisual = (origenNom: string, destinoNom: string, unidades: number) => {
+    limpiarTimersEnvio();
+    setUltimoEnvio({ origen: origenNom, destino: destinoNom, unidades });
+    setEstadoEnvio('enviando');
+    timerEnvioRef.current = window.setTimeout(() => {
+      setEstadoEnvio('entregado');
+      timerResetRef.current = window.setTimeout(() => {
+        setEstadoEnvio('preparando');
+        setUltimoEnvio(null);
+      }, 3400);
+    }, 1250);
+  };
 
   // Registrar productos nuevos: quienes manejan mercadería (lo valida el backend)
   const puedeCrearProducto = Boolean(
@@ -189,6 +215,9 @@ export function MovimientosAlmacen({ modo = 'MOVIMIENTOS' }: { modo?: ModoPantal
   );
 
   const cambiarTipo = (valor: TipoMovimiento) => {
+    limpiarTimersEnvio();
+    setEstadoEnvio('preparando');
+    setUltimoEnvio(null);
     setTipo(valor);
     setError('');
     setExito('');
@@ -248,6 +277,11 @@ export function MovimientosAlmacen({ modo = 'MOVIMIENTOS' }: { modo?: ModoPantal
     }
     setError('');
     setExito('');
+    if (estadoEnvio === 'entregado') {
+      limpiarTimersEnvio();
+      setEstadoEnvio('preparando');
+      setUltimoEnvio(null);
+    }
     setItems((actuales) => {
       if (actuales.some((item) => item.producto.idFab === producto.idFab)) return actuales;
       return [...actuales, { producto, cantidad: 1, obs: '' }];
@@ -298,7 +332,9 @@ export function MovimientosAlmacen({ modo = 'MOVIMIENTOS' }: { modo?: ModoPantal
     }
 
     setEnviando(true);
+    setEstadoEnvio('enviando');
     try {
+      const unidadesIngreso = items.reduce((s, i) => s + i.cantidad, 0);
       const { data } = await api.post<MovimientoMercaderiaResponse>(
         '/productos/actualizar-mercaderia',
         {
@@ -309,8 +345,10 @@ export function MovimientosAlmacen({ modo = 'MOVIMIENTOS' }: { modo?: ModoPantal
       );
       setExito(data.message);
       avisarStockCambiado(items.map((i) => i.producto.idFab!));
+      dispararEntregaVisual('Importación', almacenNombre(almacenDestino), unidadesIngreso);
       limpiarFormulario();
     } catch (requestError) {
+      setEstadoEnvio('preparando');
       setError(getErrorMessage(requestError));
     } finally {
       setEnviando(false);
@@ -335,7 +373,9 @@ export function MovimientosAlmacen({ modo = 'MOVIMIENTOS' }: { modo?: ModoPantal
   const registrarTraspasoFirmado = async (firma: { password_firma: string; password_encargado?: string; cod_usu_vendedor?: string }) => {
     setErrorFirma('');
     setEnviando(true);
+    setEstadoEnvio('enviando');
     try {
+      const unidadesTraspaso = items.reduce((s, i) => s + i.cantidad, 0);
       const { data } = await api.post<MovimientoMercaderiaResponse>(
         '/productos/traspaso',
         {
@@ -363,9 +403,11 @@ export function MovimientosAlmacen({ modo = 'MOVIMIENTOS' }: { modo?: ModoPantal
       setFirmaAbierta(false);
       // Nueva venta (y otras pantallas abiertas) vuelven a leer el stock
       avisarStockCambiado(items.map((i) => i.producto.idFab!));
+      dispararEntregaVisual(almacenNombre(almacenOrigen), almacenNombre(almacenDestino), unidadesTraspaso);
       limpiarFormulario();
     } catch (requestError) {
       // Contraseña incorrecta, sin stock, etc.: se muestra dentro del modal
+      setEstadoEnvio('preparando');
       setErrorFirma(getErrorMessage(requestError));
     } finally {
       setEnviando(false);
@@ -427,58 +469,22 @@ export function MovimientosAlmacen({ modo = 'MOVIMIENTOS' }: { modo?: ModoPantal
         ) : almacenes.length === 0 ? (
           <p style={{ color: BRAND.gray600, fontSize: 13 }}>No hay almacenes disponibles para movimientos.</p>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
-            {esTraspaso && (
-              <div>
-                <label htmlFor="almacen-origen" style={S.label}>
-                  {tipo === 'EXTERNO' ? 'Almacén de origen (de donde vino)' : 'Almacén de origen'}
-                </label>
-                <select
-                  id="almacen-origen"
-                  style={S.select}
-                  value={almacenOrigen}
-                  onChange={(event) => cambiarOrigen(event.target.value)}
-                  disabled={enviando || (tipo === 'INTERNO' && origenesTraspaso.length <= 1)}
-                >
-                  {origenesTraspaso.length === 0 && <option value="">Sin almacenes</option>}
-                  {origenesTraspaso.map((almacen) => (
-                    <option key={almacen.codSuc} value={almacen.codSuc}>
-                      {almacen.nomSuc} ({almacen.codSuc})
-                    </option>
-                  ))}
-                </select>
-                <p style={{ fontSize: 11, color: BRAND.gray600, margin: '4px 0 0' }}>
-                  {tipo === 'EXTERNO'
-                    ? 'Almacenes habilitados para traspaso externo.'
-                    : 'Solo los almacenes que tienes asignados.'}
-                </p>
-              </div>
-            )}
-            <div>
-              <label htmlFor="almacen-destino" style={S.label}>
-                {tipo === 'EXTERNO' ? 'Almacén destino (el tuyo, que recibe)' : 'Almacén destino'}
-              </label>
-              <select
-                id="almacen-destino"
-                style={S.select}
-                value={almacenDestino}
-                onChange={(event) => cambiarDestino(event.target.value)}
-                disabled={enviando}
-              >
-                {(esTraspaso ? destinosTraspaso : almacenes).length === 0 && <option value="">Sin almacenes</option>}
-                {(esTraspaso ? destinosTraspaso : almacenes).map((almacen) => (
-                  <option key={almacen.codSuc} value={almacen.codSuc}>
-                    {almacen.nomSuc} ({almacen.codSuc})
-                  </option>
-                ))}
-              </select>
-              {tipo === 'EXTERNO' && (
-                <p style={{ fontSize: 11, color: BRAND.gray600, margin: '4px 0 0' }}>
-                  Solo tus almacenes habilitados para traspaso externo.
-                </p>
-              )}
-            </div>
-          </div>
+          <TraspasoAlmacenesVisual
+            modo={tipo}
+            origenes={origenesTraspaso}
+            destinos={esTraspaso ? destinosTraspaso : almacenes}
+            almacenOrigen={almacenOrigen}
+            almacenDestino={almacenDestino}
+            almacenPrincipal={contexto?.almacenPrincipal}
+            onCambiarOrigen={cambiarOrigen}
+            onCambiarDestino={cambiarDestino}
+            origenBloqueado={tipo === 'INTERNO' && origenesTraspaso.length <= 1}
+            deshabilitado={enviando}
+            totalProductos={items.length}
+            totalUnidades={items.reduce((s, i) => s + i.cantidad, 0)}
+            estadoEnvio={estadoEnvio}
+            ultimoEnvio={ultimoEnvio}
+          />
         )}
         {esTraspaso && !loadingAlmacenes && !puedeTraspasar && (
           <p style={{ color: BRAND.red, fontSize: 12, marginBottom: 0 }} role="alert">
