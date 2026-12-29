@@ -2,9 +2,18 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import api from '../api/axios';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import { mensajeError } from '../utils/errores';
+import { fechaLocalISO } from '../utils/fechas';
+
+/** Período por defecto de la clasificación: los últimos 6 meses hasta hoy. */
+function periodoPorDefecto() {
+  const hoy = new Date();
+  const ini = new Date(hoy.getFullYear(), hoy.getMonth() - 6, hoy.getDate() + 1);
+  return { desde: fechaLocalISO(ini), hasta: fechaLocalISO(hoy) };
+}
 import {
-  agregarGrupo, coincide, exportarExcel, exportarPdf, ordenarPorModAuto,
-  type AlmacenReporte, type FilaReporte, type InfoReporte, type ReporteGenerado,
+  agregarGrupo, coincide, exportarExcel, exportarPdf, fechaCorta, ordenarPorModAuto, ordenarPorTotal,
+  promedioDe, tituloVentas, ventasDe,
+  type AlmacenReporte, type Clasificacion, type FilaReporte, type InfoReporte, type ReporteGenerado,
 } from '../utils/reporteExistencias';
 
 interface Guardado {
@@ -24,6 +33,8 @@ interface Abierto extends ReporteGenerado {
   codFab: string | null;
   descripcion: string | null;
   almacenesElegidos: string[];
+  clasifDesde: string | null;
+  clasifHasta: string | null;
   modAuto: Record<string, string>;
 }
 
@@ -60,7 +71,11 @@ export function ReporteExistencias() {
   const [reporte, setReporte] = useState<ReporteGenerado | null>(null);
   // Filtros con los que se generó el reporte que está en pantalla
   const [info, setInfo] = useState<InfoReporte>({ codFab: '', descripcion: '' });
-  const [paso, setPaso] = useState<1 | 2>(1);
+  const [paso, setPaso] = useState<1 | 2 | 3>(1);
+  // Reporte 3: clasificación (ventas de MOTOR ZONE en el período)
+  const [periodo, setPeriodo] = useState(periodoPorDefecto);
+  const [clasif, setClasif] = useState<Clasificacion | null>(null);
+  const [calculando, setCalculando] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
@@ -113,6 +128,7 @@ export function ReporteExistencias() {
       setInfo({ codFab: codFab.trim(), descripcion: descripcion.trim() });
       setPaso(1);
       setMod({});
+      setClasif(null);
       setGuardadoId(null);
       setNombre([codFab.trim(), descripcion.trim()].filter(Boolean).join(' ').toUpperCase());
       setSinGuardar(false);
@@ -122,6 +138,38 @@ export function ReporteExistencias() {
       setError(mensajeError(e, 'No se pudo generar el reporte.'));
     } finally {
       setCargando(false);
+    }
+  };
+
+  const calcularClasificacion = async (
+    filtros: { codFab: string; descripcion: string; almacenes: string[] },
+    p: { desde: string; hasta: string },
+  ) => {
+    if (!p.desde || !p.hasta) { setError('Indica la fecha de inicio y la de fin.'); return; }
+    if (p.desde > p.hasta) { setError('La fecha de inicio no puede ser posterior a la de fin.'); return; }
+    setCalculando(true);
+    setError('');
+    try {
+      const { data } = await api.post<Clasificacion>('/reporte-existencias/clasificacion', {
+        cod_fab: filtros.codFab || undefined,
+        descripcion: filtros.descripcion || undefined,
+        almacenes: filtros.almacenes,
+        desde: p.desde,
+        hasta: p.hasta,
+      });
+      setClasif(data);
+    } catch (e) {
+      setError(mensajeError(e, 'No se pudieron calcular las ventas del período.'));
+    } finally {
+      setCalculando(false);
+    }
+  };
+
+  const irAClasificacion = () => {
+    setPaso(3);
+    setBusqueda('');
+    if (!clasif && reporte) {
+      void calcularClasificacion({ ...info, almacenes: reporte.almacenes.map((a) => a.codSuc) }, periodo);
     }
   };
 
@@ -142,7 +190,18 @@ export function ReporteExistencias() {
       setGuardadoId(data.id);
       setNombre(data.nombre);
       setSinGuardar(false);
-      setPaso(2);
+      setClasif(null);
+      if (data.clasifDesde && data.clasifHasta) {
+        // Guardado con clasificación: se abre en el reporte 3 con su período
+        const p = { desde: data.clasifDesde, hasta: data.clasifHasta };
+        setPeriodo(p);
+        setPaso(3);
+        void calcularClasificacion(
+          { codFab: data.codFab ?? '', descripcion: data.descripcion ?? '', almacenes: data.almacenes.map((a) => a.codSuc) }, p,
+        );
+      } else {
+        setPaso(2);
+      }
       if (data.truncado) setAviso(`Hay más de ${data.filas.length} productos: se muestran los primeros ${data.filas.length}.`);
     } catch (e) {
       setError(mensajeError(e, 'No se pudo abrir el reporte.'));
@@ -205,6 +264,8 @@ export function ReporteExistencias() {
         descripcion: info.descripcion || undefined,
         almacenes: reporte.almacenes.map((a) => a.codSuc),
         mod_auto: Object.entries(mod).filter(([, v]) => v).map(([id, v]) => ({ id_fab: Number(id), mod_auto: v })),
+        // Período de la clasificación, si se calculó
+        ...(clasif ? { clasif_desde: clasif.desde, clasif_hasta: clasif.hasta } : {}),
       };
       const { data } = guardadoId
         ? await api.put<{ id: number }>(`/reporte-existencias/guardados/${guardadoId}`, cuerpo)
@@ -221,19 +282,24 @@ export function ReporteExistencias() {
     }
   };
 
-  const filasVista = useMemo(() => reporte?.filas ?? [], [reporte]);
+  const filasVista = useMemo(
+    () => (reporte ? (paso === 3 ? ordenarPorTotal(reporte.filas) : reporte.filas) : []),
+    [reporte, paso],
+  );
 
   const exportar = async (tipo: 'xlsx' | 'pdf') => {
     if (!reporte) return;
-    const segundo = paso === 2;
-    if (segundo && sinModAuto > 0
+    const conMod = paso >= 2;
+    if (paso === 3 && !clasif) { setError('Calcula primero las ventas del período.'); return; }
+    if (conMod && sinModAuto > 0
       && !window.confirm(`Quedan ${sinModAuto} producto(s) sin MOD AUTO. Saldrán con esa columna vacía. ¿Exportar igual?`)) return;
     setExportando(tipo);
     try {
-      const filas = segundo ? ordenarPorModAuto(reporte.filas, mod) : reporte.filas;
-      const datos = { ...info, nombre: segundo ? nombre.trim() || info.nombre : info.nombre };
-      if (tipo === 'xlsx') await exportarExcel(reporte, filas, datos, segundo ? mod : null);
-      else await exportarPdf(reporte, filas, datos, segundo ? mod : null);
+      const filas = paso === 3 ? ordenarPorTotal(reporte.filas) : paso === 2 ? ordenarPorModAuto(reporte.filas, mod) : reporte.filas;
+      const datos = { ...info, nombre: conMod ? nombre.trim() || info.nombre : info.nombre };
+      const c = paso === 3 ? clasif : null;
+      if (tipo === 'xlsx') await exportarExcel(reporte, filas, datos, conMod ? mod : null, c);
+      else await exportarPdf(reporte, filas, datos, conMod ? mod : null, c);
     } catch (e) {
       setError(mensajeError(e, 'No se pudo exportar el reporte.'));
     } finally {
@@ -242,11 +308,24 @@ export function ReporteExistencias() {
   };
 
   const colorFila = (f: FilaReporte, i: number) => {
-    if (paso === 1) return i % 2 === 0 ? BRAND.white : BRAND.gray50;
+    if (paso !== 2) return i % 2 === 0 ? BRAND.white : BRAND.gray50;
     const tiene = !!mod[f.idFab];
     if (coincidencias.has(f.idFab)) return tiene ? COLOR.seleccionCon : COLOR.seleccion;
     return tiene ? COLOR.conModAuto : COLOR.sinModAuto;
   };
+
+  const panelGuardar = (
+    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 12, paddingTop: 12, borderTop: `1px solid ${BRAND.gray200}` }}>
+      <div style={{ flex: '1 1 260px' }}>
+        <label htmlFor="rep-nombre" style={S.label}>Nombre del reporte</label>
+        <input id="rep-nombre" style={S.input} value={nombre} maxLength={100} onChange={(e) => { setNombre(e.target.value); setSinGuardar(true); }} />
+      </div>
+      <button style={btnStyle('primary')} onClick={() => void guardar()} disabled={guardando}>
+        <i className="ti ti-device-floppy" /> {guardando ? 'Guardando…' : guardadoId ? 'Guardar cambios' : 'Guardar reporte'}
+      </button>
+      {sinGuardar && <span style={badgeStyle('amber')}>Cambios sin guardar</span>}
+    </div>
+  );
 
   const th = { ...S.th, fontSize: 11, position: 'sticky' as const, top: 0, zIndex: 1, background: '#fff8c5' };
 
@@ -336,7 +415,7 @@ export function ReporteExistencias() {
         <div style={S.card}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
             <div style={{ fontWeight: 800, fontSize: 15 }}>
-              {paso === 1 ? 'Reporte 1 · Existencias por almacén' : 'Reporte 2 · Agrupar por MOD AUTO'}
+              {paso === 1 ? 'Reporte 1 · Existencias por almacén' : paso === 2 ? 'Reporte 2 · Agrupar por MOD AUTO' : 'Reporte 3 · Clasificación'}
             </div>
             <span style={badgeStyle('gray')}>{reporte.filas.length} productos</span>
             {reporte.dolarParalelo == null && <span style={badgeStyle('red')}>Sin dólar paralelo: CIFF sin calcular</span>}
@@ -347,13 +426,24 @@ export function ReporteExistencias() {
             <button style={btnStyle('secondary')} onClick={() => void exportar('pdf')} disabled={!!exportando}>
               <i className="ti ti-file-type-pdf" /> {exportando === 'pdf' ? 'Exportando…' : 'PDF'}
             </button>
-            {paso === 1 ? (
+            {paso === 1 && (
               <button className={UI_CLS.btnTouch} style={btnStyle('primary')} onClick={() => setPaso(2)}>
                 <i className="ti ti-check" /> Aceptar · agrupar por MOD AUTO
               </button>
-            ) : (
-              <button style={btnStyle('secondary')} onClick={() => { setPaso(1); setBusqueda(''); }}>
-                <i className="ti ti-arrow-left" /> Volver al reporte 1
+            )}
+            {paso === 2 && (
+              <>
+                <button style={btnStyle('secondary')} onClick={() => { setPaso(1); setBusqueda(''); }}>
+                  <i className="ti ti-arrow-left" /> Volver al reporte 1
+                </button>
+                <button className={UI_CLS.btnTouch} style={btnStyle('primary')} onClick={irAClasificacion}>
+                  <i className="ti ti-check" /> Aceptar · clasificación
+                </button>
+              </>
+            )}
+            {paso === 3 && (
+              <button style={btnStyle('secondary')} onClick={() => setPaso(2)}>
+                <i className="ti ti-arrow-left" /> Volver al reporte 2
               </button>
             )}
           </div>
@@ -381,16 +471,41 @@ export function ReporteExistencias() {
                 <Leyenda color={COLOR.seleccion} texto={`Coinciden, nuevos: ${nuevosEnGrupo}`} />
                 <Leyenda color={COLOR.seleccionCon} texto={`Coinciden, ya tienen MOD AUTO (se suma): ${sumanGrupo}`} />
               </div>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 12, paddingTop: 12, borderTop: `1px solid ${BRAND.gray200}` }}>
-                <div style={{ flex: '1 1 260px' }}>
-                  <label htmlFor="rep-nombre" style={S.label}>Nombre del reporte</label>
-                  <input id="rep-nombre" style={S.input} value={nombre} maxLength={100} onChange={(e) => { setNombre(e.target.value); setSinGuardar(true); }} />
+              {panelGuardar}
+            </div>
+          )}
+
+          {paso === 3 && (
+            <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, padding: 12, marginBottom: 12, background: BRAND.gray50 }}>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                <div>
+                  <label htmlFor="rep-desde" style={S.label}>Inicio</label>
+                  <input id="rep-desde" type="date" style={S.input} value={periodo.desde} max={periodo.hasta}
+                    onChange={(e) => setPeriodo((p) => ({ ...p, desde: e.target.value }))} />
                 </div>
-                <button style={btnStyle('primary')} onClick={() => void guardar()} disabled={guardando}>
-                  <i className="ti ti-device-floppy" /> {guardando ? 'Guardando…' : guardadoId ? 'Guardar cambios' : 'Guardar reporte'}
+                <div>
+                  <label htmlFor="rep-hasta" style={S.label}>Fin</label>
+                  <input id="rep-hasta" type="date" style={S.input} value={periodo.hasta} min={periodo.desde}
+                    onChange={(e) => setPeriodo((p) => ({ ...p, hasta: e.target.value }))} />
+                </div>
+                <button className={UI_CLS.btnTouch} style={btnStyle('primary')} disabled={calculando}
+                  onClick={() => { setSinGuardar(true); void calcularClasificacion({ ...info, almacenes: reporte.almacenes.map((a) => a.codSuc) }, periodo); }}>
+                  <i className="ti ti-calculator" /> {calculando ? 'Calculando…' : 'Calcular ventas'}
                 </button>
-                {sinGuardar && <span style={badgeStyle('amber')}>Cambios sin guardar</span>}
+                {clasif && (
+                  <span style={{ fontSize: 13, color: BRAND.gray700 }}>
+                    Período: <strong>{fechaCorta(clasif.desde)}</strong> al <strong>{fechaCorta(clasif.hasta)}</strong> · {clasif.meses.toLocaleString('es-BO')} meses
+                    {(clasif.desde !== periodo.desde || clasif.hasta !== periodo.hasta) && (
+                      <span style={{ ...badgeStyle('amber'), marginLeft: 8 }}>Cambiaste las fechas: vuelve a calcular</span>
+                    )}
+                  </span>
+                )}
               </div>
+              <div style={{ fontSize: 12, color: BRAND.gray600, marginTop: 8 }}>
+                Ventas de MOTOR ZONE en el período: contado (incluye preventas) y crédito, más lo que se lleva en un cambio de producto,
+                menos las devoluciones hechas en el período. Promedio mensual = ventas ÷ meses del período.
+              </div>
+              {panelGuardar}
             </div>
           )}
 
@@ -400,18 +515,26 @@ export function ReporteExistencias() {
                 <tr>
                   <th style={th}>COD. FABRICA</th>
                   <th style={th}>DESCRIPCION</th>
-                  {paso === 2 && <th style={th}>MOD AUTO</th>}
+                  {paso >= 2 && <th style={th}>MOD AUTO</th>}
                   <th style={th}>UNID.</th>
                   {reporte.almacenes.map((a) => <th key={a.codSuc} style={{ ...th, textAlign: 'right' }} title={a.codSuc}>{a.nombre}</th>)}
                   <th style={{ ...th, textAlign: 'right' }}>TOTALES</th>
                   <th style={{ ...th, textAlign: 'right' }}>PRECIO CIFF (Bs)</th>
+                  {paso === 3 && clasif && (
+                    <>
+                      <th style={{ ...th, textAlign: 'right', background: '#e3f2fd' }}>{tituloVentas(clasif)}</th>
+                      <th style={{ ...th, textAlign: 'right', background: '#e3f2fd' }}>PROMEDIO MENSUAL</th>
+                      <th style={{ ...th, background: '#e3f2fd' }}>ULTIMA VENTA</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {filasVista.map((f, i) => (
                   <tr key={f.idFab} style={{ background: colorFila(f, i) }}>
                     <td style={{ ...S.td, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{f.codFab}</td>
-                    <td style={S.td}>{f.descripcion}</td>
+                    <td style={{ ...S.td, minWidth: 240 }}>{f.descripcion}</td>
+                    {paso === 3 && <td style={{ ...S.td, whiteSpace: 'nowrap', fontWeight: 700 }}>{mod[f.idFab] ?? ''}</td>}
                     {paso === 2 && (
                       <td style={{ ...S.td, whiteSpace: 'nowrap', fontWeight: 700 }}>
                         {mod[f.idFab] ?? ''}
@@ -429,6 +552,13 @@ export function ReporteExistencias() {
                     ))}
                     <td style={{ ...S.td, textAlign: 'right', fontWeight: 700 }}>{fmtCant(f.total)}</td>
                     <td style={{ ...S.td, textAlign: 'right' }}>{fmtBs(f.ciffBs)}</td>
+                    {paso === 3 && clasif && (
+                      <>
+                        <td style={{ ...S.td, textAlign: 'right', fontWeight: 700 }}>{fmtCant(ventasDe(clasif, f.idFab))}</td>
+                        <td style={{ ...S.td, textAlign: 'right' }}>{promedioDe(clasif, f.idFab) ? fmtBs(promedioDe(clasif, f.idFab)) : ''}</td>
+                        <td style={{ ...S.td, whiteSpace: 'nowrap' }}>{fechaCorta(clasif.ventas[f.idFab]?.ultimaVenta)}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
