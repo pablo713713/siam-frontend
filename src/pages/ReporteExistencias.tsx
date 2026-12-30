@@ -3,6 +3,7 @@ import api from '../api/axios';
 import { BRAND, S, btnStyle, badgeStyle, UI_CLS } from '../components/ui/tokens';
 import { mensajeError } from '../utils/errores';
 import { fechaLocalISO } from '../utils/fechas';
+import { COD_SUC_PRINCIPAL } from '../utils/almacenes';
 
 /** Período por defecto de la clasificación: los últimos 6 meses hasta hoy. */
 function periodoPorDefecto() {
@@ -35,6 +36,7 @@ interface Abierto extends ReporteGenerado {
   almacenesElegidos: string[];
   clasifDesde: string | null;
   clasifHasta: string | null;
+  clasifCodSuc?: string | null;
   modAuto: Record<string, string>;
 }
 
@@ -68,12 +70,15 @@ export function ReporteExistencias() {
   const [codFab, setCodFab] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [elegidos, setElegidos] = useState<string[]>([]);
+  // Solo productos con TOTAL > 0 en los almacenes elegidos (vale para los 3 reportes)
+  const [soloExistencia, setSoloExistencia] = useState(true);
   const [reporte, setReporte] = useState<ReporteGenerado | null>(null);
   // Filtros con los que se generó el reporte que está en pantalla
   const [info, setInfo] = useState<InfoReporte>({ codFab: '', descripcion: '' });
   const [paso, setPaso] = useState<1 | 2 | 3>(1);
-  // Reporte 3: clasificación (ventas de MOTOR ZONE en el período)
+  // Reporte 3: clasificación (ventas de una sucursal en el período; por defecto MOTOR ZONE)
   const [periodo, setPeriodo] = useState(periodoPorDefecto);
+  const [sucVentas, setSucVentas] = useState(COD_SUC_PRINCIPAL);
   const [clasif, setClasif] = useState<Clasificacion | null>(null);
   const [calculando, setCalculando] = useState(false);
   const [cargando, setCargando] = useState(false);
@@ -123,6 +128,7 @@ export function ReporteExistencias() {
         cod_fab: codFab.trim() || undefined,
         descripcion: descripcion.trim() || undefined,
         almacenes: elegidos,
+        solo_con_existencia: soloExistencia,
       });
       setReporte(data);
       setInfo({ codFab: codFab.trim(), descripcion: descripcion.trim() });
@@ -133,7 +139,11 @@ export function ReporteExistencias() {
       setNombre([codFab.trim(), descripcion.trim()].filter(Boolean).join(' ').toUpperCase());
       setSinGuardar(false);
       if (data.truncado) setAviso(`Hay más de ${data.filas.length} productos: se muestran los primeros ${data.filas.length}. Afina los filtros.`);
-      else if (!data.filas.length) setAviso('Ningún producto coincide con esos filtros.');
+      else if (!data.filas.length) {
+        setAviso(soloExistencia
+          ? 'Ningún producto con existencia en esos almacenes coincide con los filtros. Desmarca "Solo productos con existencia" para verlos todos.'
+          : 'Ningún producto coincide con esos filtros.');
+      }
     } catch (e) {
       setError(mensajeError(e, 'No se pudo generar el reporte.'));
     } finally {
@@ -144,6 +154,7 @@ export function ReporteExistencias() {
   const calcularClasificacion = async (
     filtros: { codFab: string; descripcion: string; almacenes: string[] },
     p: { desde: string; hasta: string },
+    suc: string,
   ) => {
     if (!p.desde || !p.hasta) { setError('Indica la fecha de inicio y la de fin.'); return; }
     if (p.desde > p.hasta) { setError('La fecha de inicio no puede ser posterior a la de fin.'); return; }
@@ -156,6 +167,7 @@ export function ReporteExistencias() {
         almacenes: filtros.almacenes,
         desde: p.desde,
         hasta: p.hasta,
+        cod_suc_ventas: suc,
       });
       setClasif(data);
     } catch (e) {
@@ -169,7 +181,7 @@ export function ReporteExistencias() {
     setPaso(3);
     setBusqueda('');
     if (!clasif && reporte) {
-      void calcularClasificacion({ ...info, almacenes: reporte.almacenes.map((a) => a.codSuc) }, periodo);
+      void calcularClasificacion({ ...info, almacenes: reporte.almacenes.map((a) => a.codSuc) }, periodo, sucVentas);
     }
   };
 
@@ -183,6 +195,7 @@ export function ReporteExistencias() {
       setCodFab(data.codFab ?? '');
       setDescripcion(data.descripcion ?? '');
       setElegidos(data.almacenesElegidos);
+      setSoloExistencia(!!data.soloConExistencia);
       setInfo({ codFab: data.codFab ?? '', descripcion: data.descripcion ?? '', nombre: data.nombre });
       const m: Record<number, string> = {};
       for (const [k, v] of Object.entries(data.modAuto)) m[Number(k)] = v;
@@ -194,10 +207,12 @@ export function ReporteExistencias() {
       if (data.clasifDesde && data.clasifHasta) {
         // Guardado con clasificación: se abre en el reporte 3 con su período
         const p = { desde: data.clasifDesde, hasta: data.clasifHasta };
+        const suc = data.clasifCodSuc || COD_SUC_PRINCIPAL;
         setPeriodo(p);
+        setSucVentas(suc);
         setPaso(3);
         void calcularClasificacion(
-          { codFab: data.codFab ?? '', descripcion: data.descripcion ?? '', almacenes: data.almacenes.map((a) => a.codSuc) }, p,
+          { codFab: data.codFab ?? '', descripcion: data.descripcion ?? '', almacenes: data.almacenes.map((a) => a.codSuc) }, p, suc,
         );
       } else {
         setPaso(2);
@@ -264,8 +279,9 @@ export function ReporteExistencias() {
         descripcion: info.descripcion || undefined,
         almacenes: reporte.almacenes.map((a) => a.codSuc),
         mod_auto: Object.entries(mod).filter(([, v]) => v).map(([id, v]) => ({ id_fab: Number(id), mod_auto: v })),
-        // Período de la clasificación, si se calculó
-        ...(clasif ? { clasif_desde: clasif.desde, clasif_hasta: clasif.hasta } : {}),
+        solo_con_existencia: !!reporte.soloConExistencia,
+        // Período y sucursal de la clasificación, si se calculó
+        ...(clasif ? { clasif_desde: clasif.desde, clasif_hasta: clasif.hasta, clasif_cod_suc: clasif.codSuc } : {}),
       };
       const { data } = guardadoId
         ? await api.put<{ id: number }>(`/reporte-existencias/guardados/${guardadoId}`, cuerpo)
@@ -377,6 +393,11 @@ export function ReporteExistencias() {
           </div>
         </div>
 
+        <label style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+          <input type="checkbox" checked={soloExistencia} onChange={(e) => setSoloExistencia(e.target.checked)} />
+          <span><strong>Solo productos con existencia</strong> (TOTAL mayor a 0 en los almacenes elegidos)</span>
+        </label>
+
         <div style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'center' }}>
           <button className={UI_CLS.btnTouch} style={btnStyle('primary')} onClick={() => void generar()} disabled={cargando}>
             <i className="ti ti-report-search" /> {cargando ? 'Generando…' : 'Generar reporte'}
@@ -479,6 +500,17 @@ export function ReporteExistencias() {
             <div style={{ border: `1px solid ${BRAND.gray200}`, borderRadius: 8, padding: 12, marginBottom: 12, background: BRAND.gray50 }}>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                 <div>
+                  <label htmlFor="rep-suc-ventas" style={S.label}>Ventas de</label>
+                  <select id="rep-suc-ventas" style={S.input} value={sucVentas} onChange={(e) => setSucVentas(e.target.value)}>
+                    {(almacenes.some((a) => a.codSuc === COD_SUC_PRINCIPAL)
+                      ? almacenes
+                      : [{ codSuc: COD_SUC_PRINCIPAL, nombre: 'MOTOR ZONE', virtual: false }, ...almacenes]
+                    ).map((a) => (
+                      <option key={a.codSuc} value={a.codSuc}>{a.nombre} ({a.codSuc})</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
                   <label htmlFor="rep-desde" style={S.label}>Inicio</label>
                   <input id="rep-desde" type="date" style={S.input} value={periodo.desde} max={periodo.hasta}
                     onChange={(e) => setPeriodo((p) => ({ ...p, desde: e.target.value }))} />
@@ -489,21 +521,22 @@ export function ReporteExistencias() {
                     onChange={(e) => setPeriodo((p) => ({ ...p, hasta: e.target.value }))} />
                 </div>
                 <button className={UI_CLS.btnTouch} style={btnStyle('primary')} disabled={calculando}
-                  onClick={() => { setSinGuardar(true); void calcularClasificacion({ ...info, almacenes: reporte.almacenes.map((a) => a.codSuc) }, periodo); }}>
+                  onClick={() => { setSinGuardar(true); void calcularClasificacion({ ...info, almacenes: reporte.almacenes.map((a) => a.codSuc) }, periodo, sucVentas); }}>
                   <i className="ti ti-calculator" /> {calculando ? 'Calculando…' : 'Calcular ventas'}
                 </button>
                 {clasif && (
                   <span style={{ fontSize: 13, color: BRAND.gray700 }}>
-                    Período: <strong>{fechaCorta(clasif.desde)}</strong> al <strong>{fechaCorta(clasif.hasta)}</strong> · {clasif.meses.toLocaleString('es-BO')} meses
-                    {(clasif.desde !== periodo.desde || clasif.hasta !== periodo.hasta) && (
-                      <span style={{ ...badgeStyle('amber'), marginLeft: 8 }}>Cambiaste las fechas: vuelve a calcular</span>
+                    Ventas de <strong>{clasif.nomSuc}</strong> · <strong>{fechaCorta(clasif.desde)}</strong> al <strong>{fechaCorta(clasif.hasta)}</strong> · {clasif.meses.toLocaleString('es-BO')} meses
+                    {(clasif.desde !== periodo.desde || clasif.hasta !== periodo.hasta || clasif.codSuc !== sucVentas) && (
+                      <span style={{ ...badgeStyle('amber'), marginLeft: 8 }}>Cambiaste la sucursal o las fechas: vuelve a calcular</span>
                     )}
                   </span>
                 )}
               </div>
               <div style={{ fontSize: 12, color: BRAND.gray600, marginTop: 8 }}>
-                Ventas de MOTOR ZONE en el período: contado (incluye preventas) y crédito, más lo que se lleva en un cambio de producto,
-                menos las devoluciones hechas en el período. Promedio mensual = ventas ÷ meses del período.
+                Ventas de la sucursal en el período: contado (incluye preventas) y crédito, más lo que se lleva en un cambio de producto,
+                menos las devoluciones hechas en el período. Las ventas al contado del sistema anterior se cuentan en la sucursal del vendedor.
+                Promedio mensual = ventas ÷ meses del período.
               </div>
               {panelGuardar}
             </div>

@@ -7,6 +7,7 @@ import type { VendedorFirma } from '../types';
 import { CambioProducto, type ItemLleva } from '../components/devoluciones/CambioProducto';
 import { TableWrap } from '../components/ui/TableWrap';
 import { useAuth } from '../context/AuthContext';
+import { COD_SUC_PRINCIPAL } from '../utils/almacenes';
 
 type TipoDocumento = 'VENTA' | 'CREDITO';
 
@@ -43,7 +44,9 @@ interface Documento {
   razonSocial: string | null;
   numCiNit: string | null;
   codUsu: string;
-  codSuc: string | null; // solo relevante para crédito, requerido al devolver
+  codSuc: string | null; // almacén del crédito
+  /** Almacén del que salió la venta o el crédito (informativo). */
+  origen: { codSuc: string; nomSuc: string | null } | null;
   saldo?: number; // solo crédito
   items: ItemDoc[];
   devoluciones: DevolucionRegistrada[];
@@ -104,6 +107,14 @@ export function Devoluciones() {
 
   const [items, setItems] = useState<ItemDevolucion[]>([]);
   const [obs, setObs] = useState('');
+  // Almacén al que reingresa lo devuelto: por defecto MOTOR ZONE, se puede elegir otro
+  const [almacenes, setAlmacenes] = useState<{ codSuc: string; nomSuc: string }[]>([]);
+  const [sucReingreso, setSucReingreso] = useState(COD_SUC_PRINCIPAL);
+  useEffect(() => {
+    api.get<{ codSuc: string; nomSuc: string }[]>('/almacenes')
+      .then(({ data }) => setAlmacenes((data ?? []).map((a) => ({ codSuc: String(a.codSuc).trim(), nomSuc: String(a.nomSuc).trim() }))))
+      .catch(() => setAlmacenes([]));
+  }, []);
   const [procesando, setProcesando] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [showExito, setShowExito] = useState(false);
@@ -172,6 +183,7 @@ export function Devoluciones() {
             numCiNit: data.numCiNit,
             codUsu: data.codUsu,
             codSuc: null,
+            origen: data.codSucVenta ? { codSuc: data.codSucVenta, nomSuc: data.nomSucVenta ?? null } : null,
             devoluciones: data.devoluciones ?? [],
             items: data.items.map((it: any) => ({
               idFab: it.idFab,
@@ -182,6 +194,7 @@ export function Devoluciones() {
             })),
           };
           setDoc(documento);
+          setSucReingreso(COD_SUC_PRINCIPAL);
           setItems(documento.items.map(it => ({ ...it, cantidadDevolver: 0 })));
         } else {
           const { data } = await api.get(`/creditos/${cod}`);
@@ -199,6 +212,7 @@ export function Devoluciones() {
             numCiNit: data.numCiNit,
             codUsu: data.codUsu,
             codSuc: data.codSuc,
+            origen: data.codSuc ? { codSuc: data.codSuc, nomSuc: data.nomSuc ?? null } : null,
             saldo: Number(data.saldo),
             devoluciones: data.devoluciones ?? [],
             items: data.items.map((it: any) => ({
@@ -210,6 +224,7 @@ export function Devoluciones() {
             })),
           };
           setDoc(documento);
+          setSucReingreso(COD_SUC_PRINCIPAL);
           setItems(documento.items.map(it => ({ ...it, cantidadDevolver: 0 })));
         }
       } catch (e: any) {
@@ -309,6 +324,7 @@ export function Devoluciones() {
         const { data } = await api.post('/devoluciones', {
           ...firma,
           cod_venta: doc.codigo,
+          cod_suc: sucReingreso,
           obs: obs.trim() || undefined,
           items: itemsSeleccionados.map(it => ({
             id_fab: it.idFab,
@@ -330,7 +346,7 @@ export function Devoluciones() {
       } else {
         const { data } = await api.post(`/creditos/${doc.codigo}/devolucion`, {
           ...firma,
-          cod_suc: doc.codSuc,
+          cod_suc: sucReingreso,
           obs: obs.trim() || undefined,
           items: itemsSeleccionados.map(it => ({
             id_fab: it.idFab,
@@ -394,6 +410,7 @@ export function Devoluciones() {
     setErrorProceso('');
     setObs('');
     setLleva([]);
+    setSucReingreso(COD_SUC_PRINCIPAL);
   };
 
   return(
@@ -749,6 +766,27 @@ export function Devoluciones() {
                 </div>
 
                 <CambioProducto items={lleva} onChange={setLleva} disabled={procesando} />
+
+                <div style={{ ...S.formGroup, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                  <div style={{ flex: '0 1 320px' }}>
+                    <label htmlFor="dev-almacen" style={S.label}>Almacén de reingreso</label>
+                    <select id="dev-almacen" style={S.input as React.CSSProperties} value={sucReingreso}
+                      onChange={(e) => setSucReingreso(e.target.value)} disabled={procesando}>
+                      {(almacenes.length ? almacenes : [{ codSuc: COD_SUC_PRINCIPAL, nomSuc: 'MOTOR ZONE' }]).map((a) => (
+                        <option key={a.codSuc} value={a.codSuc}>{a.nomSuc} ({a.codSuc})</option>
+                      ))}
+                    </select>
+                  </div>
+                  {doc.origen && (
+                    <span style={{ fontSize: 13, color: BRAND.gray700, paddingBottom: 10 }}>
+                      {doc.tipo === 'VENTA' ? 'La venta' : 'El crédito'} salió de{' '}
+                      <strong>{doc.origen.nomSuc ?? almacenes.find((a) => a.codSuc === doc.origen?.codSuc)?.nomSuc ?? doc.origen.codSuc}</strong>
+                      {doc.origen.codSuc !== sucReingreso && (
+                        <span style={{ ...badgeStyle('amber'), marginLeft: 8 }}>Reingresa a otro almacén</span>
+                      )}
+                    </span>
+                  )}
+                </div>
 
                 <div style={S.formGroup}>
                   <label style={S.label}>Observación (opcional)</label>

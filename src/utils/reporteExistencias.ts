@@ -22,13 +22,17 @@ export interface ReporteGenerado {
   almacenes: AlmacenReporte[];
   filas: FilaReporte[];
   dolarParalelo: number | null;
+  /** Solo productos con TOTAL > 0 en los almacenes elegidos. */
+  soloConExistencia?: boolean;
   truncado: boolean;
 }
 
-/** Reporte 3 (clasificación): ventas de MOTOR ZONE en el período. */
+/** Reporte 3 (clasificación): ventas de una sucursal (por defecto MOTOR ZONE) en el período. */
 export interface Clasificacion {
   desde: string;   // AAAA-MM-DD
   hasta: string;
+  codSuc: string;
+  nomSuc: string;
   meses: number;
   ventas: Record<number, { ventas: number; ultimaVenta: string | null }>;
 }
@@ -207,7 +211,7 @@ export async function exportarExcel(
   const datos = libro.addWorksheet('Datos del reporte');
   datos.columns = [{ width: 22 }, { width: 70 }];
   const filasInfo: [string, string | number][] = [
-    ['Reporte', tipo === 3 ? 'Clasificación (ventas de MOTOR ZONE)' : tipo === 2 ? 'Existencias por MOD AUTO' : 'Existencias por almacén'],
+    ['Reporte', tipo === 3 ? `Clasificación (ventas de ${clasif?.nomSuc ?? 'MOTOR ZONE'})` : tipo === 2 ? 'Existencias por MOD AUTO' : 'Existencias por almacén'],
   ];
 
   if (info.nombre) filasInfo.push(['Nombre', info.nombre]);
@@ -215,6 +219,7 @@ export async function exportarExcel(
     ['Filtros', textoFiltros(info)],
     ['Almacenes', r.almacenes.map((a) => `${a.nombre} (${a.codSuc})`).join(', ')],
     ['Productos', filas.length],
+    ['Existencias', r.soloConExistencia ? 'Solo productos con existencia (TOTAL > 0)' : 'Todos los productos (con o sin existencia)'],
     ['Dólar paralelo', r.dolarParalelo ?? 'sin registrar'],
     ['Generado', ahoraBolivia()],
   );
@@ -224,7 +229,8 @@ export async function exportarExcel(
       ['Inicio', fechaCorta(clasif.desde)],
       ['Fin', fechaCorta(clasif.hasta)],
       ['Meses del período', clasif.meses],
-      ['Ventas', 'Contado y crédito de MOTOR ZONE, menos devoluciones (por fecha de devolución)'],
+      ['Sucursal de ventas', `${clasif.nomSuc} (${clasif.codSuc})`],
+      ['Ventas', `Contado y crédito de ${clasif.nomSuc}, menos devoluciones (por fecha de devolución)`],
     );
   }
   for (const [k, v] of filasInfo) datos.addRow([k, v]);
@@ -252,7 +258,9 @@ export async function exportarPdf(
   doc.setTextColor(60, 60, 60);
   const linea1 = [info.nombre, textoFiltros(info), `${filas.length} productos`].filter(Boolean).join(' · ');
   doc.text(linea1, 14, 34);
-  const periodo = clasif ? ` · Período: ${fechaCorta(clasif.desde)} al ${fechaCorta(clasif.hasta)} (${clasif.meses} meses)` : '';
+  const periodo = clasif
+    ? ` · Ventas de ${clasif.nomSuc}: ${fechaCorta(clasif.desde)} al ${fechaCorta(clasif.hasta)} (${clasif.meses} meses)`
+    : '';
   doc.text(
     `Almacenes: ${r.almacenes.map((a) => a.nombre).join(', ')} · Dólar paralelo: ${r.dolarParalelo ?? 'sin registrar'}${periodo}`,
     14, 39, { maxWidth: doc.internal.pageSize.getWidth() - 28 },
